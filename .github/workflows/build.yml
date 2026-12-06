@@ -174,7 +174,8 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/')
+    # This copy publishes from its main branch, as tags cannot be pushed to it.
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/multiplayer'
     needs: [macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -191,9 +192,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l artifacts
-          gh release create "$GITHUB_REF_NAME" \
+          tag="$GITHUB_REF_NAME"
+          case "$GITHUB_REF" in refs/heads/*) tag="mac-${GITHUB_SHA:0:7}" ;; esac
+          gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "NNBuild ${GITHUB_REF_NAME#[nv]}" \
+            --target "$GITHUB_SHA" \
+            --title "NNBuild Mac fix ${tag}" \
             --latest \
             --notes "Mac fixes: MAP EDITOR on the title menu opens the editor; the editor shows the mouse pointer; SDL3 is included in the Mac app." \
             artifacts/nnbuild-macos-*.zip
