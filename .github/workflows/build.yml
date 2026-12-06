@@ -175,7 +175,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, linux-armv7l, windows, macos]
+    needs: [macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -195,5 +195,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "NNBuild ${GITHUB_REF_NAME#[nv]}" \
             --latest \
-            --notes-file docs/release-notes.md \
-            artifacts/nnbuild-linux-*.tar.gz artifacts/nnbuild-windows-*.zip artifacts/nnbuild-macos-*.zip
+            --notes "Mac fixes: MAP EDITOR on the title menu opens the editor; the editor shows the mouse pointer; SDL3 is included in the Mac app." \
+            artifacts/nnbuild-macos-*.zip

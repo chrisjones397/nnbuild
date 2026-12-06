@@ -4343,11 +4343,31 @@ void keyboardShortcuts()
     }
 }
 
+// The game hides the pointer and captures the mouse (SDL relative mode).
+// Releasing it through mouseGrabInput(false) is skipped when the window is not
+// focused at that moment (as when the editor is opened straight from a
+// terminal), and nothing shows the pointer again. On macOS that leaves the
+// editor with an invisible pointer trapped in its window. Undo both directly
+// on every editor frame; each call is skipped once the state is already right.
+static void showEditorPointer()
+{
+#if SDL_MAJOR_VERSION >= 2
+    if (SDL_GetRelativeMouseMode())
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (SDL_Window *const window = SDL_GL_GetCurrentWindow())
+        if (SDL_GetWindowGrab(window))
+            SDL_SetWindowGrab(window, SDL_FALSE);
+    if (SDL_ShowCursor(SDL_QUERY) != SDL_ENABLE)
+        SDL_ShowCursor(SDL_ENABLE);
+#endif
+}
+
 void drawWorkspace()
 {
     auto const context = ImGui::GetCurrentContext();
     if (!context)
         return;
+    showEditorPointer();
     if (context != styledContext || ImGui::GetFrameCount() < lastGuiFrame)
     {
         releaseThumbnails(false);

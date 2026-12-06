@@ -77,6 +77,17 @@ macos-*)
     # it runs on a Mac that does not have Homebrew.
     dylibbundler -od -b -x "$app/Contents/MacOS/nnbuild" \
         -d "$app/Contents/Frameworks/" -p @executable_path/../Frameworks/
+    # Homebrew's SDL2 is sdl2-compat, which loads SDL3 at run time, so
+    # dylibbundler does not see it. Without SDL3 inside the app, it stops at
+    # start with "Failed loading SDL3 library". sdl2-compat looks for it as
+    # libSDL3.dylib in the app's Frameworks folder.
+    if strings "$app/Contents/Frameworks/libSDL2-2.0.0.dylib" 2>/dev/null | grep -q libSDL3; then
+        sdl3="$(brew --prefix sdl3)/lib/libSDL3.0.dylib"
+        cp "$sdl3" "$app/Contents/Frameworks/libSDL3.dylib"
+        chmod u+w "$app/Contents/Frameworks/libSDL3.dylib"
+        echo "bundled SDL3 from $sdl3:"
+        otool -L "$app/Contents/Frameworks/libSDL3.dylib"
+    fi
     # The app needs the newest macOS version that any binary inside it asks for.
     minos=$(for f in "$app/Contents/MacOS/nnbuild" "$app"/Contents/Frameworks/*.dylib; do
                 otool -l "$f" | awk '/LC_BUILD_VERSION/ { found = 1 } found && /minos/ { print $2; found = 0 }'

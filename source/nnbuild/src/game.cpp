@@ -11167,6 +11167,17 @@ RECHECK:
 
         gameHandleEvents();
 
+        // MAP EDITOR on the title menu only sets a request. This loop is
+        // where the title menu runs, so leave it and let the main loop open
+        // the editor; otherwise the request is never seen.
+        if (MapEditor_Requested())
+        {
+            if (foundemo)
+                kclose(recfilep);
+            ud.multimode = numplayers;
+            return 1;
+        }
+
         if (ud.gm==MODE_END || ud.gm==MODE_GAME)
         {
             if (foundemo)
