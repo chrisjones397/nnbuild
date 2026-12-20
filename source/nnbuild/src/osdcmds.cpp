@@ -924,7 +924,7 @@ osdcvardata_t cvar[] =
 {
     { "crosshair", "crosshair: enable/disable crosshair", (void*)&ud.crosshair, CVAR_BOOL, 0, 1 },
 
-    { "fov", "change the field of view", (void*)&ud.fov, CVAR_INT, 60, 120 },
+    { "fov", "change the field of view", (void*)&ud.fov, CVAR_INT, 20, 120 },   // MAISIE9: down to 20 (was 60), to match the angle the screen covers
 
     { "hud_althud", "hud_althud: enable/disable alternate mini-hud", (void*)&ud.althud, CVAR_BOOL, 0, 1 },
     { "hud_messagetime", "hud_messagetime: length of time to display multiplayer chat messages", (void*)&ud.msgdisptime, CVAR_INT, 0, 3600 },
