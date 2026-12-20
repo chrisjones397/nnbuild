@@ -3788,7 +3788,7 @@ void P_ResetBody(DukePlayer_t *p)
 typedef struct { const char *name; int32_t eye, stature, crouch, span, step, jump, airstep; float run; } bodypreset_t;
 static const bodypreset_t g_bodyPresets[] = {
     { "stock", BODY_EYE, BODY_CLEAR, BODY_CROUCH, BODY_SPAN, BODY_STEP, BODY_JUMP, BODY_AIRSTEP, 1.f },
-    { "chris", BODY_EYE, 672,        BODY_CROUCH, 192,       256,       416,       BODY_AIRSTEP, 1.f },
+    { "chris", BODY_EYE, 672,        BODY_CROUCH, 192,       256,       416,       0,            1.f },
 };
 
 void P_ListBodyPresets(void)
