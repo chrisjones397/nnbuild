@@ -426,6 +426,22 @@ static int osdcmd_mod(const osdfuncparm_t *parm)
     return OSDCMD_OK;
 }
 
+// MAISIE9: DNpreset <name> sets all the DN settings at once.
+static int osdcmd_dnpreset(const osdfuncparm_t *parm)
+{
+    if (parm->numparms != 1)
+    {
+        P_ListBodyPresets();
+        return OSDCMD_SHOWHELP;
+    }
+    if (!P_BodyPreset(parm->parms[0]))
+    {
+        OSD_Printf("DNpreset: no preset called %s. ", parm->parms[0]);
+        P_ListBodyPresets();
+    }
+    return OSDCMD_OK;
+}
+
 static int osdcmd_god(const osdfuncparm_t *parm)
 {
     UNREFERENCED_PARAMETER(parm);
@@ -1811,6 +1827,7 @@ int registerosdcommands(void)
 //    OSD_RegisterFunction("setbrightness","setbrightness <value>: changes brightness (obsolete)", osdcmd_setbrightness);
     OSD_RegisterFunction("give","give <all|health|weapons|ammo|armor|keys|inventory>: gives requested item", osdcmd_give);
     OSD_RegisterFunction("god","god: toggles god mode", osdcmd_god);
+    OSD_RegisterFunction("DNpreset","DNpreset <stock|chris>: sets all of Duke's DN settings at once", osdcmd_dnpreset);
 
     OSD_RegisterFunction("initgroupfile","initgroupfile <path>: adds a grp file into the game filesystem", osdcmd_initgroupfile);
     OSD_RegisterFunction("inittimer","debug", osdcmd_inittimer);

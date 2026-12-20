@@ -255,6 +255,8 @@ extern float   DNrun;
 void P_SetBody(DukePlayer_t *p);
 void P_ResetBody(DukePlayer_t *p);
 void P_ApplyBodyCvars(void);
+int  P_BodyPreset(const char *name);
+void P_ListBodyPresets(void);
 void P_DrawBodyDebug(int snum);
 int32_t P_BodyCameraZ(DukePlayer_t const *p, int32_t z);
 

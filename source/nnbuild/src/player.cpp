@@ -3782,6 +3782,40 @@ void P_ResetBody(DukePlayer_t *p)
     P_SetBody(p);
 }
 
+// MAISIE9: named sets of DN settings, chosen with the console command DNpreset.
+// Each preset sets every DN setting (DNdebug apart). "chris" is stock except
+// for his four measured values (scale 376 map units a metre).
+typedef struct { const char *name; int32_t eye, stature, crouch, span, step, jump, airstep; float run; } bodypreset_t;
+static const bodypreset_t g_bodyPresets[] = {
+    { "stock", BODY_EYE, BODY_CLEAR, BODY_CROUCH, BODY_SPAN, BODY_STEP, BODY_JUMP, BODY_AIRSTEP, 1.f },
+    { "chris", BODY_EYE, 672,        BODY_CROUCH, 192,       256,       416,       BODY_AIRSTEP, 1.f },
+};
+
+void P_ListBodyPresets(void)
+{
+    OSD_Printf("Presets:");
+    for (auto const &bp : g_bodyPresets)
+        OSD_Printf(" %s", bp.name);
+    OSD_Printf("\n");
+}
+
+int P_BodyPreset(const char *name)
+{
+    for (auto const &bp : g_bodyPresets)
+    {
+        if (Bstrcasecmp(name, bp.name))
+            continue;
+
+        DNeye = bp.eye; DNstature = bp.stature; DNcrouch = bp.crouch; DNspan = bp.span;
+        DNstep = bp.step; DNjump = bp.jump; DNairstep = bp.airstep; DNrun = bp.run;
+        OSD_Printf("DNpreset %s: DNeye %d, DNstature %d, DNcrouch %d, DNspan %d, DNstep %d, DNjump %d, DNairstep %d, DNrun %g\n",
+                   bp.name, DNeye, DNstature, DNcrouch, DNspan, DNstep, DNjump, DNairstep, DNrun);
+        P_ApplyBodyCvars();
+        return 1;
+    }
+    return 0;
+}
+
 // Called when one of the DN console variables changes.
 void P_ApplyBodyCvars(void)
 {
