@@ -1810,7 +1810,7 @@ int A_Shoot(int spriteNum, int projecTile, int const forceZvel)
     if (playerNum != -1)
     {
         startPos = pPlayer->pos;
-        startPos.z += pPlayer->pyoff + ZOFFSET6 + pPlayer->body_camoffset;  // MAISIE9: shots start below the camera
+        startPos.z += pPlayer->pyoff + ZOFFSET6 - pPlayer->offset_X_E;  // MAISIE9: shots start below the camera
         shootAng = fix16_to_int(pPlayer->q16ang);
         pPlayer->crack_time = 777;
     }

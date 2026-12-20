@@ -88,7 +88,7 @@ typedef struct {
     // P_SetBody works out the derived values on the second line; see the
     // notes above P_SetBody in player.cpp.
     int32_t body_eye, body_clear, body_crouch, body_width, body_step, body_jump, body_run;
-    int32_t body_ceildist, body_flordist, body_camoffset, body_jumpscale, body_runscale;
+    int32_t offset_X_V, offset_X_S, offset_X_E, body_jumpscale, body_runscale;
 
     int32_t scream_voice;
 
