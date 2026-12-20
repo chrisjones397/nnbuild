@@ -277,6 +277,7 @@ enum PlayerLabel_t
     PLAYER_BODY_STEP,
     PLAYER_BODY_JUMP,
     PLAYER_BODY_RUN,
+    PLAYER_BODY_AIRSTEP,
     PLAYER_END
 };
 

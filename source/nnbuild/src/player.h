@@ -84,11 +84,11 @@ typedef struct {
     int32_t max_player_health, max_shield_amount;
 
     // MAISIE9: Duke's body settings, in map units (16 height units each),
-    // except body_run in thousandths (1000 = normal running speed).
+    // except DNrun in thousandths (1000 = normal running speed).
     // P_SetBody works out the derived values on the second line; see the
     // notes above P_SetBody in player.cpp.
-    int32_t body_eye, body_clear, body_crouch, body_width, body_step, body_jump, body_run;
-    int32_t offset_X_V, offset_X_S, offset_X_E, body_jumpscale, body_runscale;
+    int32_t DNeye, DNstature, DNcrouch, DNspan, DNstep, DNjump, DNairstep, DNrun;
+    int32_t offset_X_V, offset_X_S, offset_X_A, offset_X_E, body_radius, body_jumpscale, body_runscale;
 
     int32_t scream_voice;
 
@@ -248,10 +248,10 @@ void P_QuickKill(DukePlayer_t* p);
 void P_GetInput(int snum, bool uncapped);
 void P_ProcessInput(int snum);
 
-// MAISIE9: Duke's body settings (console variables duke_eye and so on).
-extern int32_t duke_eye, duke_clear, duke_crouch, duke_width;
-extern int32_t duke_step, duke_jump, duke_debug;
-extern float   duke_run;
+// MAISIE9: Duke's body settings (console variables DNeye and so on).
+extern int32_t DNeye, DNstature, DNcrouch, DNspan;
+extern int32_t DNstep, DNjump, DNairstep, DNdebug;
+extern float   DNrun;
 void P_SetBody(DukePlayer_t *p);
 void P_ResetBody(DukePlayer_t *p);
 void P_ApplyBodyCvars(void);

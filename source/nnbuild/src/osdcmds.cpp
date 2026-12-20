@@ -941,14 +941,15 @@ osdcvardata_t cvar[] =
 
     // MAISIE9: Duke's body, in map units (16 height units each). Single player
     // only, not saved, so every launch starts stock.
-    { "duke_eye", "camera height standing, map units (stock 640)", (void*)&duke_eye, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 16, 4000 },
-    { "duke_clear", "lowest ceiling Duke walks under, map units (stock 704)", (void*)&duke_clear, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 80, 2000 },
-    { "duke_crouch", "lowest ceiling Duke crawls under, map units (stock 352)", (void*)&duke_crouch, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 80, 2000 },
-    { "duke_width", "Duke's radius, map units; a gap must be a little over twice this (stock 164)", (void*)&duke_width, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 16, 1024 },
-    { "duke_step", "highest step Duke walks up, map units (stock 320)", (void*)&duke_step, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 2000 },
-    { "duke_jump", "highest floor Duke can jump up onto, map units (stock 1338)", (void*)&duke_jump, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 8000 },
-    { "duke_run", "Duke's running speed, a factor (stock 1)", (void*)&duke_run, CVAR_FLOAT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 10 },
-    { "duke_debug", "show Duke's body settings on screen" CVAR_BOOL_OPTSTR, (void*)&duke_debug, CVAR_BOOL | CVAR_NOSAVE, 0, 1 },
+    { "DNeye", "Duke's eye (camera) height above the floor, map units (stock 640)", (void*)&DNeye, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 16, 4000 },
+    { "DNstature", "Duke's height, feet to top of head: the lowest ceiling he walks under, map units (stock 704)", (void*)&DNstature, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 32, 2000 },
+    { "DNcrouch", "Duke's height crouching: the lowest ceiling he crawls under, map units (stock 352)", (void*)&DNcrouch, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 32, 2000 },
+    { "DNspan", "Duke's width, shoulder to shoulder; a gap must be a little wider, map units (stock 328)", (void*)&DNspan, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 32, 2048 },
+    { "DNstep", "highest step Duke walks up without jumping, map units (stock 320)", (void*)&DNstep, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 2000 },
+    { "DNjump", "highest floor Duke can jump up onto, map units (stock 1338)", (void*)&DNjump, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 8000 },
+    { "DNairstep", "mid-jump, how far above his feet a floor can be and he still gets onto it, map units (stock 320; 0 = his feet must clear it)", (void*)&DNairstep, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 2000 },
+    { "DNrun", "Duke's running speed, a factor (stock 1)", (void*)&DNrun, CVAR_FLOAT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 10 },
+    { "DNdebug", "show Duke's settings on screen" CVAR_BOOL_OPTSTR, (void*)&DNdebug, CVAR_BOOL | CVAR_NOSAVE, 0, 1 },
     { "cl_masterserver", "cl_masterserver: address (host[:port]) of the masterserver the in-game lobby queries and reports to", (void*)g_masterServerAddr, CVAR_STRING, 0, sizeof(g_masterServerAddr) },
     { "cl_preferipv6", "cl_preferipv6: when a listed server answers over IPv6 and IPv4, join over IPv6 (0: over whichever answers first)", (void*)&g_netPreferIPv6, CVAR_BOOL, 0, 1 },
     { "sv_hostport", "sv_hostport: the UDP port that HOST GAME in the menu listens on (1025 to 65534; 23513 is the standard one)", (void*)&g_netHostPort, CVAR_INT, NET_PORT_MIN, NET_PORT_MAX },
@@ -1034,8 +1035,8 @@ static int osdcmd_cvar_set_game(osdcmdptr_t parm)
     if (rotation)
         Net_BroadcastRotationMode();
 
-    // MAISIE9: a duke_ body setting changed, so apply it to Duke now.
-    if (parm->numparms > 0 && !Bstrncasecmp(parm->name, "duke_", 5) && Bstrcasecmp(parm->name, "duke_debug"))
+    // MAISIE9: a DN setting changed, so apply it to Duke now.
+    if (parm->numparms > 0 && !Bstrncasecmp(parm->name, "DN", 2) && Bstrcasecmp(parm->name, "DNdebug"))
         P_ApplyBodyCvars();
 
     if (!Bstrcasecmp(parm->name, "r_upscalefactor"))

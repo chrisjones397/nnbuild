@@ -2908,7 +2908,7 @@ void G_DisplayRest(int smoothratio)
     if (ud.coords)
         G_PrintCoords(screenpeek);
 
-    if (duke_debug)
+    if (DNdebug)
         P_DrawBodyDebug(screenpeek);  // MAISIE9
 
 #if defined(USE_OPENGL)
@@ -3452,7 +3452,7 @@ static void G_CalculateCameraInterpolation(DukePlayer_t *p, vec3_t* pos, fix16_t
     pos->x = p->opos.x + mulscale16((int)(p->pos.x - p->opos.x), smoothratio);
     pos->y = p->opos.y + mulscale16((int)(p->pos.y - p->opos.y), smoothratio);
     pos->z = p->opos.z + mulscale16((int)(p->pos.z - p->opos.z), smoothratio);
-    pos->z = P_BodyCameraZ(p, pos->z);  // MAISIE9: the camera sits at duke_eye
+    pos->z = P_BodyCameraZ(p, pos->z);  // MAISIE9: the camera sits at DNeye
     *q16ang = p->oq16ang + mulscale16(((p->q16ang + F16(1024) - p->oq16ang) & 0x7FFFFFF) - F16(1024), smoothratio);
     *q16horiz = p->oq16horiz + p->oq16horizoff + mulscale16((p->q16horiz + p->q16horizoff - p->oq16horiz - p->oq16horizoff), smoothratio);
     *sectnum = p->cursectnum;

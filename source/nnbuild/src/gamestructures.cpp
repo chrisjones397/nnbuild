@@ -364,13 +364,14 @@ const memberlabel_t PlayerLabels[] =
     { "shrunkzoffset",          PLAYER_SHRUNKZOFFSET_MEMBER, 0, 0, -1 },
     { "crouchzincrement",       PLAYER_CROUCHZINCREMENT_MEMBER, 0, 0, -1 },
     { "gravity",                PLAYER_GRAVITY, 0, 0, -1 },
-    { "body_eye",               PLAYER_BODY_EYE, 0, 0, -1 },     // MAISIE9, map units
-    { "body_clear",             PLAYER_BODY_CLEAR, 0, 0, -1 },
-    { "body_crouch",            PLAYER_BODY_CROUCH, 0, 0, -1 },
-    { "body_width",             PLAYER_BODY_WIDTH, 0, 0, -1 },
-    { "body_step",              PLAYER_BODY_STEP, 0, 0, -1 },
-    { "body_jump",              PLAYER_BODY_JUMP, 0, 0, -1 },
-    { "body_run",               PLAYER_BODY_RUN, 0, 0, -1 },
+    { "DNeye",               PLAYER_BODY_EYE, 0, 0, -1 },     // MAISIE9, map units
+    { "DNstature",             PLAYER_BODY_CLEAR, 0, 0, -1 },
+    { "DNcrouch",            PLAYER_BODY_CROUCH, 0, 0, -1 },
+    { "DNspan",             PLAYER_BODY_WIDTH, 0, 0, -1 },
+    { "DNstep",              PLAYER_BODY_STEP, 0, 0, -1 },
+    { "DNjump",              PLAYER_BODY_JUMP, 0, 0, -1 },
+    { "DNrun",               PLAYER_BODY_RUN, 0, 0, -1 },
+    { "DNairstep",           PLAYER_BODY_AIRSTEP, 0, 0, -1 },
     { "",                       -1, 0, 0, -1 } // END OF LIST
 };
 
@@ -1495,13 +1496,14 @@ int32_t __fastcall VM_GetPlayer(int const playerNum, int32_t labelNum, int const
         case PLAYER_SHRUNKZOFFSET_MEMBER:   return ps.shrunkzoffset;
         case PLAYER_CROUCHZINCREMENT_MEMBER:return ps.crouchzincrement;
         case PLAYER_GRAVITY:                return ps.gravity;
-        case PLAYER_BODY_EYE:               return ps.body_eye;
-        case PLAYER_BODY_CLEAR:             return ps.body_clear;
-        case PLAYER_BODY_CROUCH:            return ps.body_crouch;
-        case PLAYER_BODY_WIDTH:             return ps.body_width;
-        case PLAYER_BODY_STEP:              return ps.body_step;
-        case PLAYER_BODY_JUMP:              return ps.body_jump;
-        case PLAYER_BODY_RUN:               return ps.body_run;
+        case PLAYER_BODY_EYE:               return ps.DNeye;
+        case PLAYER_BODY_CLEAR:             return ps.DNstature;
+        case PLAYER_BODY_CROUCH:            return ps.DNcrouch;
+        case PLAYER_BODY_WIDTH:             return ps.DNspan;
+        case PLAYER_BODY_STEP:              return ps.DNstep;
+        case PLAYER_BODY_JUMP:              return ps.DNjump;
+        case PLAYER_BODY_RUN:               return ps.DNrun;
+        case PLAYER_BODY_AIRSTEP:           return ps.DNairstep;
 
         default: EDUKE32_UNREACHABLE_SECTION(return -1);
     }
@@ -1743,13 +1745,14 @@ void __fastcall VM_SetPlayer(int const playerNum, int const labelNum, int const 
         case PLAYER_CROUCHZINCREMENT_MEMBER:ps.crouchzincrement       = newValue; return;
         case PLAYER_GRAVITY:                ps.gravity                = newValue; return;
         // MAISIE9: each body setting is applied at once.
-        case PLAYER_BODY_EYE:               ps.body_eye    = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_CLEAR:             ps.body_clear  = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_CROUCH:            ps.body_crouch = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_WIDTH:             ps.body_width  = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_STEP:              ps.body_step   = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_JUMP:              ps.body_jump   = newValue; P_SetBody(&ps); return;
-        case PLAYER_BODY_RUN:               ps.body_run    = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_EYE:               ps.DNeye    = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_CLEAR:             ps.DNstature  = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_CROUCH:            ps.DNcrouch = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_WIDTH:             ps.DNspan  = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_STEP:              ps.DNstep   = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_JUMP:              ps.DNjump   = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_RUN:               ps.DNrun    = newValue; P_SetBody(&ps); return;
+        case PLAYER_BODY_AIRSTEP:           ps.DNairstep = newValue; P_SetBody(&ps); return;
 
         default: EDUKE32_UNREACHABLE_SECTION(return);
     }
