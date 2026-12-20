@@ -682,6 +682,7 @@ static void P_ResetStatus(int snum)
     p->spritezoffset    = PHEIGHT;
     p->crouchzincrement = PLAYER_CROUCH_INC;
     p->gravity          = g_spriteGravity + 80;
+    P_ResetBody(p);     // MAISIE9: Duke's body settings (stock unless changed)
 
     ud.show_help        = 0;
     ud.showallmap       = 0;

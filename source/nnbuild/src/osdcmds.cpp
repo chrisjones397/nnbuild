@@ -938,6 +938,17 @@ osdcvardata_t cvar[] =
     { "cl_idplayers", "cl_idplayers: enable/disable name display when aiming at opponents", (void*)&ud.idplayers, CVAR_BOOL, 0, 1 },
 
     { "cl_showcoords", "cl_showcoords: show your position in the game world", (void*)&ud.coords, CVAR_BOOL, 0, 1 },
+
+    // MAISIE9: Duke's body, in map units (16 height units each). Single player
+    // only, not saved, so every launch starts stock.
+    { "duke_eye", "Duke's eye height standing, map units (stock 640)", (void*)&duke_eye, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 64, 2000 },
+    { "duke_clear", "lowest ceiling Duke walks under, map units (stock 704)", (void*)&duke_clear, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 80, 4000 },
+    { "duke_crouch", "lowest ceiling Duke crawls under, map units (stock 352)", (void*)&duke_crouch, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 32, 4000 },
+    { "duke_width", "Duke's radius, map units; a gap must be a bit over twice this (stock 164)", (void*)&duke_width, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 16, 1024 },
+    { "duke_step", "highest step Duke walks up, map units (stock 320)", (void*)&duke_step, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 2000 },
+    { "duke_jump", "how far a jump lifts Duke, map units (0 = stock, about 1018)", (void*)&duke_jump, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 4000 },
+    { "duke_run", "Duke's running speed, percent of stock (stock 100)", (void*)&duke_run, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 10, 1000 },
+    { "duke_debug", "show Duke's body settings on screen" CVAR_BOOL_OPTSTR, (void*)&duke_debug, CVAR_BOOL | CVAR_NOSAVE, 0, 1 },
     { "cl_masterserver", "cl_masterserver: address (host[:port]) of the masterserver the in-game lobby queries and reports to", (void*)g_masterServerAddr, CVAR_STRING, 0, sizeof(g_masterServerAddr) },
     { "cl_preferipv6", "cl_preferipv6: when a listed server answers over IPv6 and IPv4, join over IPv6 (0: over whichever answers first)", (void*)&g_netPreferIPv6, CVAR_BOOL, 0, 1 },
     { "sv_hostport", "sv_hostport: the UDP port that HOST GAME in the menu listens on (1025 to 65534; 23513 is the standard one)", (void*)&g_netHostPort, CVAR_INT, NET_PORT_MIN, NET_PORT_MAX },
@@ -1022,6 +1033,10 @@ static int osdcmd_cvar_set_game(osdcmdptr_t parm)
     if (r != OSDCMD_OK) return r;
     if (rotation)
         Net_BroadcastRotationMode();
+
+    // MAISIE9: a duke_ body setting changed, so apply it to Duke now.
+    if (parm->numparms > 0 && !Bstrncasecmp(parm->name, "duke_", 5) && Bstrcasecmp(parm->name, "duke_debug"))
+        P_ApplyBodyCvars();
 
     if (!Bstrcasecmp(parm->name, "r_upscalefactor"))
     {

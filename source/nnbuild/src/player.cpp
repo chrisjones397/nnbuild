@@ -3595,9 +3595,209 @@ static void P_DoJetpack(int const playerNum, int const playerBits, int const pla
         p->pos.z = actor[p->i].ceilingz + (18 << 8);
 }
 
+//-------------------------------------------------------------------------
+// MAISIE9: Duke's body settings.
+//
+// In this engine Duke's position (p->pos.z) is his eye, and each limit is a
+// fixed distance from it:
+//   - he walks under a ceiling only if it is body_ceildist above his eye
+//     (stock 1024, so stock walk-under = 10240 + 1024 = 11264);
+//   - he walks up onto a floor only if it is body_flordist below his eye or
+//     lower (stock 5120, so stock step-up = 10240 - 5120 = 5120);
+//   - crouching lowers his eye by 2 x crouchzincrement (stock 2 x 2816).
+// P_SetBody turns the settings into those distances. The stock settings give
+// exactly the stock distances, so normal play is unchanged.
+//
+// The console variables apply in single player only: in a Dukematch every
+// machine must agree, so there the settings come from GAME.CON (the player
+// members body_eye and so on) and otherwise stay stock.
+//-------------------------------------------------------------------------
+
+#define BODY_EYE    640   // stock eye height, map units (10240 height units)
+#define BODY_CLEAR  704   // stock walk-under (11264)
+#define BODY_CROUCH 352   // stock crouch walk-under (5632)
+#define BODY_WIDTH  164   // stock radius; a gap must be a bit over twice this
+#define BODY_STEP   320   // stock step-up (5120)
+#define BODY_JUMP   0     // 0 = stock jump (lifts him about 1018)
+#define BODY_RUN    100   // percent of stock running speed
+
+int32_t duke_eye = BODY_EYE, duke_clear = BODY_CLEAR, duke_crouch = BODY_CROUCH;
+int32_t duke_width = BODY_WIDTH, duke_step = BODY_STEP, duke_jump = BODY_JUMP;
+int32_t duke_run = BODY_RUN, duke_debug = 0;
+
+// How far a jump lifts Duke, in height units, at a given strength (65536 =
+// stock). It follows the jump code in P_ProcessInput below, tic by tic.
+static int P_JumpRise(DukePlayer_t const *p, int scale)
+{
+    int z = 0, vz = 0, counter = 1, top = 0;
+
+    for (int tic = 0; tic < 200; tic++)
+    {
+        if (z < 0)
+            vz += p->gravity;  // in the air
+        else
+        {
+            if (counter == 0 && tic > 0)
+                break;  // landed
+            int zdiff = -z >> 1;  // on the ground
+            if (klabs(zdiff) < p->floorzcutoff)
+                zdiff = 0;
+            z += zdiff;
+            vz = max(0, vz - p->floorzrebound);
+        }
+
+        if (counter)
+        {
+            if (counter < (1024 + 256))
+            {
+                vz -= mulscale16(sintable[(2048 - 128 + counter) & 2047] / 12, scale);
+                counter += 180;
+            }
+            else
+                counter = vz = 0;
+        }
+
+        z += vz;
+        top = min(top, z);
+    }
+
+    return -top;
+}
+
+// The jump strength that lifts Duke by rise height units (0 = stock).
+static int P_JumpScale(DukePlayer_t const *p, int rise)
+{
+    if (rise <= 0)
+        return 65536;
+
+    int lo = 0, hi = 65536 * 16;
+    for (int i = 0; i < 24; i++)
+    {
+        int const mid = (lo + hi) >> 1;
+        if (P_JumpRise(p, mid) < rise)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    return hi;
+}
+
+void P_SetBody(DukePlayer_t *p)
+{
+    // Keep every setting possible; the readout then shows what is in force.
+    p->body_width  = clamp(p->body_width, 16, 1024);
+    p->body_eye    = clamp(p->body_eye, 64, 2000);
+    p->body_clear  = clamp(p->body_clear, p->body_eye + 16, 4000);
+    p->body_crouch = clamp(p->body_crouch, p->body_clear - p->body_eye + 32, p->body_clear);
+    p->body_step   = clamp(p->body_step, 0, p->body_eye - 16);
+    p->body_jump   = clamp(p->body_jump, 0, 4000);
+    p->body_run    = clamp(p->body_run, 10, 1000);
+
+    p->floorzoffset     = p->body_eye << 4;
+    p->spritezoffset    = (p->body_eye << 4) - 512;  // keeps his sprite's feet on the floor
+    p->crouchzincrement = (p->body_clear - p->body_crouch) << 3;  // half the drop
+    p->body_ceildist    = (p->body_clear - p->body_eye) << 4;
+    p->body_flordist    = (p->body_eye - p->body_step) << 4;
+    p->body_jumpscale   = P_JumpScale(p, p->body_jump << 4);
+}
+
+void P_ResetBody(DukePlayer_t *p)
+{
+    bool const single = numplayers < 2;
+
+    p->body_eye    = single ? duke_eye    : BODY_EYE;
+    p->body_clear  = single ? duke_clear  : BODY_CLEAR;
+    p->body_crouch = single ? duke_crouch : BODY_CROUCH;
+    p->body_width  = single ? duke_width  : BODY_WIDTH;
+    p->body_step   = single ? duke_step   : BODY_STEP;
+    p->body_jump   = single ? duke_jump   : BODY_JUMP;
+    p->body_run    = single ? duke_run    : BODY_RUN;
+    P_SetBody(p);
+}
+
+// Called when one of the duke_ console variables changes.
+void P_ApplyBodyCvars(void)
+{
+    if (numplayers > 1)
+    {
+        OSD_Printf("The duke_ settings change Duke in single player only. For a Dukematch, set them in GAME.CON.\n");
+        return;
+    }
+
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (g_player[i].ps)
+            P_ResetBody(g_player[i].ps);
+}
+
+// For the readout: speed, and how far the last jump lifted him.
+static int32_t s_bodySpeed[MAXPLAYERS], s_bodyRise[MAXPLAYERS];
+static int32_t s_bodyStartZ[MAXPLAYERS], s_bodyTopZ[MAXPLAYERS];
+static vec2_t  s_bodyLastXY[MAXPLAYERS];
+static uint8_t s_bodyInAir[MAXPLAYERS];
+
+static void P_TrackBody(int snum)
+{
+    auto const p = g_player[snum].ps;
+
+    if (oldnet_predicting)
+        return;
+
+    s_bodySpeed[snum] = FindDistance2D(p->pos.x - s_bodyLastXY[snum].x, p->pos.y - s_bodyLastXY[snum].y) * REALGAMETICSPERSEC;
+    s_bodyLastXY[snum] = { p->pos.x, p->pos.y };
+
+    if (p->on_ground)
+    {
+        s_bodyStartZ[snum] = p->pos.z;
+        s_bodyInAir[snum] = 0;
+        return;
+    }
+
+    if (!s_bodyInAir[snum])
+    {
+        s_bodyInAir[snum] = 1;
+        s_bodyTopZ[snum] = p->pos.z;
+    }
+    s_bodyTopZ[snum] = min(s_bodyTopZ[snum], p->pos.z);
+    s_bodyRise[snum] = max(0, s_bodyStartZ[snum] - s_bodyTopZ[snum]);
+}
+
+// The on-screen readout (duke_debug 1). Heights in map units, with steps
+// (64 map units, 1024 height units) in brackets.
+void P_DrawBodyDebug(int snum)
+{
+    auto const p = g_player[snum].ps;
+    int const tsize = (xdim <= 640);
+    int const x = windowxy1.x + 2;
+    int y = windowxy1.y + 2 + (ud.coords ? 9 * 8 : 0);
+    char buf[160], jump[32];
+
+    auto steps = [](int mu) { return mu / 64.f; };
+
+    printext256(x, y, 31, -1, "DUKE, in map units (steps in brackets)", tsize);
+
+    Bsprintf(buf, "eye %d (%.1f)   clear %d (%.1f)   crouch %d (%.1f)",
+             p->body_eye, steps(p->body_eye), p->body_clear, steps(p->body_clear), p->body_crouch, steps(p->body_crouch));
+    printext256(x, y += 9, 31, -1, buf, tsize);
+
+    if (p->body_jump)
+        Bsprintf(jump, "%d (%.1f)", p->body_jump, steps(p->body_jump));
+    else
+        Bsprintf(jump, "stock");
+    Bsprintf(buf, "width %d   step %d (%.1f)   jump %s   run %d%%",
+             p->body_width, p->body_step, steps(p->body_step), jump, p->body_run);
+    printext256(x, y += 9, 31, -1, buf, tsize);
+
+    int const eyeNow = (p->truefz - p->pos.z) >> 4;
+    int const rise = s_bodyRise[snum] >> 4;
+    Bsprintf(buf, "now: eye above floor %d (%.1f)   speed %d a second   last jump %d (%.1f)",
+             eyeNow, steps(eyeNow), s_bodySpeed[snum], rise, steps(rise));
+    printext256(x, y += 9, 31, -1, buf, tsize);
+}
+
 void P_ProcessInput(int snum)
 {
     SET_PREDICTION_CONTEXT(snum);
+    P_TrackBody(snum);
 
     DukePlayer_t* p = g_player[snum].ps;
 
@@ -3650,7 +3850,7 @@ void P_ProcessInput(int snum)
     p->lowsprite = -1;
     p->highsprite = -1;
 
-    getzrange(&p->pos, p->cursectnum, &ceilZ, &highZhit, &floorZ, &lowZhit, 163L, CLIPMASK0);
+    getzrange(&p->pos, p->cursectnum, &ceilZ, &highZhit, &floorZ, &lowZhit, p->body_width - 1, CLIPMASK0);
     yax_getzsofslope(p->cursectnum, p->pos.x, p->pos.y, &p->truecz, &p->truefz);
 
     int const trueFloorDist = klabs(p->pos.z - p->truefz);
@@ -3667,7 +3867,7 @@ void P_ProcessInput(int snum)
     if ((sectorLotag == ST_1_ABOVE_WATER) && A_CheckNoSE7Water((uspriteptr_t)s, p->cursectnum, sectorLotag, &otherSect))
     {
         int32_t dummy;
-        getzrange(&p->pos, otherSect, &dummy, &dummy, &waterFloor, &waterZhit, 163L, CLIPMASK0);
+        getzrange(&p->pos, otherSect, &dummy, &dummy, &waterFloor, &waterZhit, p->body_width - 1, CLIPMASK0);
 
         // HACK: Force truefz to the floor of the other sector. Need this to prevent camera bullshit.
         yax_getzsofslope(otherSect, p->pos.x, p->pos.y, &dummy, &p->truefz);
@@ -3917,7 +4117,7 @@ void P_ProcessInput(int snum)
 
     updatesector(p->pos.x, p->pos.y, &p->cursectnum);
     if (!ud.noclip)
-        pushmove(&p->pos, &p->cursectnum, PLAYER_WALLDIST, (4L << 8), PLAYER_STEP_HEIGHT, CLIPMASK0);
+        pushmove(&p->pos, &p->cursectnum, p->body_width, p->body_ceildist, p->body_flordist, CLIPMASK0);
 
     // Shrinking code
 
@@ -4197,7 +4397,7 @@ void P_ProcessInput(int snum)
             else if (TEST_SYNC_KEY(playerBits, SK_JUMP) && p->jumping_toggle == 0)
             {
                 if (p->jumping_counter == 0)
-                    if ((floorZ - ceilZ) > (56 << 8))
+                    if ((floorZ - ceilZ) > p->floorzoffset + p->body_ceildist + (12 << 8))  // MAISIE9: stock 56 << 8
                     {
                         Gv_SetVar(sysVarIDs.RETURN, 0, playerSprite, snum);
                         X_OnEvent(EVENT_JUMP, playerSprite, snum, -1);
@@ -4227,7 +4427,7 @@ void P_ProcessInput(int snum)
                 }
                 else
                 {
-                    p->vel.z -= (sintable[(2048 - 128 + p->jumping_counter) & 2047]) / 12;
+                    p->vel.z -= mulscale16((sintable[(2048 - 128 + p->jumping_counter) & 2047]) / 12, p->body_jumpscale);
 
                     // HACK: Prevent eyes from going below TROR water when we try jumping.
                     if (noSE7Water && (p->pos.z + p->vel.z) > floorZ)
@@ -4246,13 +4446,13 @@ void P_ProcessInput(int snum)
 
         p->pos.z += p->vel.z;
 
-        if (p->pos.z < (ceilZ + (4 << 8)))
+        if (p->pos.z < (ceilZ + p->body_ceildist))
         {
             p->jumping_counter = 0;
             if (p->vel.z < 0)
                 p->vel.x = p->vel.y = 0;
             p->vel.z = 128;
-            p->pos.z = ceilZ + (4 << 8);
+            p->pos.z = ceilZ + p->body_ceildist;
         }
     }
 
@@ -4355,8 +4555,10 @@ void P_ProcessInput(int snum)
         if (p->jetpack_on == 0 && p->inv_amount[GET_STEROIDS] > 0 && p->inv_amount[GET_STEROIDS] < 400)
             doubvel <<= 1;
 
-        p->vel.x += ((pInput->fvel * doubvel) << 6);
-        p->vel.y += ((pInput->svel * doubvel) << 6);
+        // MAISIE9: running speed as a percentage of stock
+        int const runPct = TEST_SYNC_KEY(playerBits, SK_RUN) ? p->body_run : 100;
+        p->vel.x += ((pInput->fvel * doubvel) << 6) * runPct / 100;
+        p->vel.y += ((pInput->svel * doubvel) << 6) * runPct / 100;
 
         if ((aplWeaponWorksLike[p->curr_weapon][snum] == KNEE_WEAPON && p->kickback_pic > 10 && p->on_ground) || (p->on_ground && TEST_SYNC_KEY(playerBits, SK_CROUCH)))
         {
@@ -4422,7 +4624,7 @@ HORIZONLY:
         }
 
         int moveResult = clipmove(&p->pos, &p->cursectnum,
-            p->vel.x, p->vel.y, PLAYER_WALLDIST, PMINHEIGHT, (sectorLotag == ST_1_ABOVE_WATER || p->spritebridge == 1) ? (4L << 8) : PLAYER_STEP_HEIGHT, CLIPMASK0);
+            p->vel.x, p->vel.y, p->body_width, p->body_ceildist, (sectorLotag == ST_1_ABOVE_WATER || p->spritebridge == 1) ? (4L << 8) : p->body_flordist, CLIPMASK0);
 
         if (p->jetpack_on == 0 && sectorLotag != ST_2_UNDERWATER && sectorLotag != ST_1_ABOVE_WATER && shrunk)
             p->pos.z += 32 << 8;
@@ -4450,7 +4652,7 @@ HORIZONLY:
     if (p->cursectnum >= 0)
     {
         sprite[p->i].xyz = p->pos;
-        sprite[p->i].z += PHEIGHT;
+        sprite[p->i].z += p->spritezoffset;  // MAISIE9: stock PHEIGHT
 
         if (p->cursectnum != s->sectnum)
             changespritesect(p->i, p->cursectnum);
@@ -4477,7 +4679,7 @@ HORIZONLY:
 
     int mashedPotato = 0;
     if (!ud.noclip)
-        mashedPotato = ((pushmove(&p->pos, &p->cursectnum, PLAYER_WALLDIST, (4L << 8), (4L << 8), CLIPMASK0) < 0) && (A_GetFurthestAngle(p->i, 8) < 512));
+        mashedPotato = ((pushmove(&p->pos, &p->cursectnum, p->body_width, p->body_ceildist, (4L << 8), CLIPMASK0) < 0) && (A_GetFurthestAngle(p->i, 8) < 512));
 
     if (!ud.noclip)
     {

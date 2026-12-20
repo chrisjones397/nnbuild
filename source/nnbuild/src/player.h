@@ -83,6 +83,13 @@ typedef struct {
     int32_t runspeed, movement_lock, team, autostep, autostep_sbw;
     int32_t max_player_health, max_shield_amount;
 
+    // MAISIE9: Duke's body, each setting on its own. Map units (16 height
+    // units each) except run, a percentage, and jump, where 0 means stock.
+    // Set them through P_SetBody, which works out the three below.
+    int32_t body_eye, body_clear, body_crouch, body_width;
+    int32_t body_step, body_jump, body_run;
+    int32_t body_ceildist, body_flordist, body_jumpscale; // worked out
+
     int32_t scream_voice;
 
     int32_t loogiex[64], loogiey[64], numloogs, loogcnt;
@@ -240,6 +247,14 @@ void P_UpdateScreenPal(DukePlayer_t* p);
 void P_QuickKill(DukePlayer_t* p);
 void P_GetInput(int snum, bool uncapped);
 void P_ProcessInput(int snum);
+
+// MAISIE9: Duke's body settings (console variables duke_eye and so on).
+extern int32_t duke_eye, duke_clear, duke_crouch, duke_width;
+extern int32_t duke_step, duke_jump, duke_run, duke_debug;
+void P_SetBody(DukePlayer_t *p);
+void P_ResetBody(DukePlayer_t *p);
+void P_ApplyBodyCvars(void);
+void P_DrawBodyDebug(int snum);
 
 // Multiplayer skins / crossplay character profiles. Skin 0 is Duke; see
 // g_playerSkinNames. Duke enemy skins require local Duke art. Crossplay

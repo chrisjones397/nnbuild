@@ -2908,6 +2908,9 @@ void G_DisplayRest(int smoothratio)
     if (ud.coords)
         G_PrintCoords(screenpeek);
 
+    if (duke_debug)
+        P_DrawBodyDebug(screenpeek);  // MAISIE9
+
 #if defined(USE_OPENGL)
     {
         extern int mdpause;
