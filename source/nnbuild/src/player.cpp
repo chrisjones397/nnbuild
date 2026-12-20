@@ -3386,7 +3386,7 @@ static void P_HandleDamagingFloors(int snum)
         }
     }
 
-    if (p->on_ground && truefdist <= PHEIGHT + (16 << 8))
+    if (p->on_ground && truefdist <= p->spritezoffset + (16 << 8))  // MAISIE9: stock PHEIGHT
     {
         switch (tileGetMapping(floorPic))
         {
@@ -3598,35 +3598,58 @@ static void P_DoJetpack(int const playerNum, int const playerBits, int const pla
 //-------------------------------------------------------------------------
 // MAISIE9: Duke's body settings.
 //
-// In this engine Duke's position (p->pos.z) is his eye, and each limit is a
-// fixed distance from it:
-//   - he walks under a ceiling only if it is body_ceildist above his eye
-//     (stock 1024, so stock walk-under = 10240 + 1024 = 11264);
-//   - he walks up onto a floor only if it is body_flordist below his eye or
-//     lower (stock 5120, so stock step-up = 10240 - 5120 = 5120);
-//   - crouching lowers his eye by 2 x crouchzincrement (stock 2 x 2816).
-// P_SetBody turns the settings into those distances. The stock settings give
-// exactly the stock distances, so normal play is unchanged.
+// The engine moves Duke by one hidden reference point (p->pos.z). Every test
+// in the code that used a fixed body constant now uses the derived value
+// named for what that test decides:
+//
+//   floorzoffset     how high the reference point stands above the floor
+//                    = walk-under clearance - BODY_HEAD_MARGIN
+//   body_ceildist    the margin above the reference point a ceiling needs
+//                    (walk-under tests; stock PMINHEIGHT)
+//   body_flordist    how far below the reference point a floor may be and
+//                    still be walked onto (step-up tests; stock
+//                    PLAYER_STEP_HEIGHT)
+//   crouchzincrement half of how far the reference point drops crouching
+//   spritezoffset    reference point to sprite (sprite placement and the
+//                    "is Duke near the floor" tests; stock PHEIGHT)
+//   body_camoffset   how far below the reference point the camera and the
+//                    start of his shots sit (stock 0)
+//   body_jumpscale   jump strength (stock 65536)
+//   body_runscale    running speed, thousandths (stock 1000)
+//   body_width       his radius in every collision test (stock
+//                    PLAYER_WALLDIST, and 163 when finding the floor)
+//
+// These are worked out from the settings below, which never change each
+// other. A setting that can't work is limited on its own, and the readout
+// says so. The stock settings give exactly the stock values above.
 //
 // The console variables apply in single player only: in a Dukematch every
 // machine must agree, so there the settings come from GAME.CON (the player
 // members body_eye and so on) and otherwise stay stock.
 //-------------------------------------------------------------------------
 
-#define BODY_EYE    640   // stock eye height, map units (10240 height units)
-#define BODY_CLEAR  704   // stock walk-under (11264)
-#define BODY_CROUCH 352   // stock crouch walk-under (5632)
-#define BODY_WIDTH  164   // stock radius; a gap must be a bit over twice this
-#define BODY_STEP   320   // stock step-up (5120)
-#define BODY_JUMP   0     // 0 = stock jump (lifts him about 1018)
-#define BODY_RUN    100   // percent of stock running speed
+#define BODY_HEAD_MARGIN 64  // map units (1024 height units, stock PMINHEIGHT)
+
+#define BODY_EYE    640   // camera height standing, map units
+#define BODY_CLEAR  704   // lowest ceiling he walks under
+#define BODY_CROUCH 352   // lowest ceiling he crawls under
+#define BODY_WIDTH  164   // radius; a gap must be a little over twice this
+#define BODY_STEP   320   // highest step he walks up
+#define BODY_JUMP   1338  // highest floor he can jump up onto
+#define BODY_RUN    1000  // running speed, thousandths (1000 = 1)
 
 int32_t duke_eye = BODY_EYE, duke_clear = BODY_CLEAR, duke_crouch = BODY_CROUCH;
 int32_t duke_width = BODY_WIDTH, duke_step = BODY_STEP, duke_jump = BODY_JUMP;
-int32_t duke_run = BODY_RUN, duke_debug = 0;
+float   duke_run = 1.f;
+int32_t duke_debug = 0;
 
-// How far a jump lifts Duke, in height units, at a given strength (65536 =
-// stock). It follows the jump code in P_ProcessInput below, tic by tic.
+// The values actually in force, after any limits (map units).
+static int32_t s_effEye[MAXPLAYERS], s_effClear[MAXPLAYERS], s_effCrouch[MAXPLAYERS], s_effWidth[MAXPLAYERS];
+static int32_t s_effStep[MAXPLAYERS], s_effJump[MAXPLAYERS], s_effRun[MAXPLAYERS];
+
+// How far a jump lifts the reference point, in height units, at a given
+// strength (65536 = stock). It follows the jump code in P_ProcessInput
+// below, tic by tic.
 static int P_JumpRise(DukePlayer_t const *p, int scale)
 {
     int z = 0, vz = 0, counter = 1, top = 0;
@@ -3664,10 +3687,13 @@ static int P_JumpRise(DukePlayer_t const *p, int scale)
     return -top;
 }
 
-// The jump strength that lifts Duke by rise height units (0 = stock).
+// The jump strength that lifts him by rise height units. Within one map unit
+// of the stock rise it is exactly stock.
 static int P_JumpScale(DukePlayer_t const *p, int rise)
 {
     if (rise <= 0)
+        return 0;
+    if (klabs(rise - P_JumpRise(p, 65536)) < 16)
         return 65536;
 
     int lo = 0, hi = 65536 * 16;
@@ -3684,21 +3710,37 @@ static int P_JumpScale(DukePlayer_t const *p, int rise)
 
 void P_SetBody(DukePlayer_t *p)
 {
-    // Keep every setting possible; the readout then shows what is in force.
-    p->body_width  = clamp(p->body_width, 16, 1024);
-    p->body_eye    = clamp(p->body_eye, 64, 2000);
-    p->body_clear  = clamp(p->body_clear, p->body_eye + 16, 4000);
-    p->body_crouch = clamp(p->body_crouch, p->body_clear - p->body_eye + 32, p->body_clear);
-    p->body_step   = clamp(p->body_step, 0, p->body_eye - 16);
-    p->body_jump   = clamp(p->body_jump, 0, 4000);
-    p->body_run    = clamp(p->body_run, 10, 1000);
+    int pn = -1;  // which player, for the readout (-1 for a prediction copy)
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (g_player[i].ps == p)
+            pn = i;
 
-    p->floorzoffset     = p->body_eye << 4;
-    p->spritezoffset    = (p->body_eye << 4) - 512;  // keeps his sprite's feet on the floor
-    p->crouchzincrement = (p->body_clear - p->body_crouch) << 3;  // half the drop
-    p->body_ceildist    = (p->body_clear - p->body_eye) << 4;
-    p->body_flordist    = (p->body_eye - p->body_step) << 4;
-    p->body_jumpscale   = P_JumpScale(p, p->body_jump << 4);
+    // Limits: each setting is limited only by what it physically needs.
+    int const width  = clamp(p->body_width, 16, 1024);
+    int const clear  = clamp(p->body_clear, BODY_HEAD_MARGIN + 16, 2000);
+    int const refHt  = clear - BODY_HEAD_MARGIN;  // reference point standing
+    int const crouch = clamp(p->body_crouch, BODY_HEAD_MARGIN + 16, clear);
+    int const step   = clamp(p->body_step, 0, refHt - 16);
+    int const eye    = clamp(p->body_eye, 16, 4000);
+    int const jump   = clamp(p->body_jump, 0, 8000);
+    int const run    = clamp(p->body_run, 100, 10000);
+
+    if ((unsigned)pn < MAXPLAYERS)
+    {
+        s_effEye[pn] = eye, s_effClear[pn] = clear, s_effCrouch[pn] = crouch, s_effWidth[pn] = width;
+        s_effStep[pn] = step, s_effJump[pn] = jump, s_effRun[pn] = run;
+    }
+
+    p->floorzoffset     = refHt << 4;
+    p->body_ceildist    = BODY_HEAD_MARGIN << 4;
+    p->body_flordist    = (refHt - step) << 4;
+    p->crouchzincrement = (clear - crouch) << 3;
+    p->spritezoffset    = (refHt << 4) - 512;  // keeps his sprite's feet on the floor
+    p->body_camoffset   = (refHt - eye) << 4;
+    p->body_runscale    = run;
+
+    // A jump reaches as high as the reference point rises plus the step-up.
+    p->body_jumpscale = P_JumpScale(p, (jump - step) << 4);
 }
 
 void P_ResetBody(DukePlayer_t *p)
@@ -3711,7 +3753,7 @@ void P_ResetBody(DukePlayer_t *p)
     p->body_width  = single ? duke_width  : BODY_WIDTH;
     p->body_step   = single ? duke_step   : BODY_STEP;
     p->body_jump   = single ? duke_jump   : BODY_JUMP;
-    p->body_run    = single ? duke_run    : BODY_RUN;
+    p->body_run    = single ? Blrintf(duke_run * 1000.f) : BODY_RUN;
     P_SetBody(p);
 }
 
@@ -3761,37 +3803,81 @@ static void P_TrackBody(int snum)
     s_bodyRise[snum] = max(0, s_bodyStartZ[snum] - s_bodyTopZ[snum]);
 }
 
-// The on-screen readout (duke_debug 1). Heights in map units, with steps
-// (64 map units, 1024 height units) in brackets.
+// The camera height: the reference point moved down by body_camoffset, kept
+// just inside the floor and ceiling so it can't see through them.
+int32_t P_BodyCameraZ(DukePlayer_t const *p, int32_t z)
+{
+    z += p->body_camoffset;
+    if (p->truefz - p->truecz > 1024)
+        z = clamp(z, p->truecz + 256, p->truefz - 256);
+    return z;
+}
+
+// A height in map units, with steps (64 map units) in brackets: "640 (10)".
+static void P_BodyHeight(char *buf, int mu)
+{
+    if (mu % 64 == 0)
+        Bsprintf(buf, "%d (%d)", mu, mu / 64);
+    else
+        Bsprintf(buf, "%d (%.1f)", mu, mu / 64.f);
+}
+
+// The on-screen readout (duke_debug 1), on a dark see-through panel.
 void P_DrawBodyDebug(int snum)
 {
     auto const p = g_player[snum].ps;
+    int const pn = snum;
     int const tsize = (xdim <= 640);
-    int const x = windowxy1.x + 2;
-    int y = windowxy1.y + 2 + (ud.coords ? 9 * 8 : 0);
-    char buf[160], jump[32];
+    int const charW = tsize ? 4 : 8, lineH = tsize ? 7 : 9;
 
-    auto steps = [](int mu) { return mu / 64.f; };
+    char lines[12][160], val[48], eff[48];
+    int n = 0;
 
-    printext256(x, y, 31, -1, "DUKE, in map units (steps in brackets)", tsize);
+    auto addHeight = [&](char const *name, int want, int have) {
+        P_BodyHeight(val, want);
+        if (want != have)
+        {
+            P_BodyHeight(eff, have);
+            Bsprintf(lines[n++], "%-11s : %s, limited to %s", name, val, eff);
+        }
+        else
+            Bsprintf(lines[n++], "%-11s : %s", name, val);
+    };
 
-    Bsprintf(buf, "eye %d (%.1f)   clear %d (%.1f)   crouch %d (%.1f)",
-             p->body_eye, steps(p->body_eye), p->body_clear, steps(p->body_clear), p->body_crouch, steps(p->body_crouch));
-    printext256(x, y += 9, 31, -1, buf, tsize);
-
-    if (p->body_jump)
-        Bsprintf(jump, "%d (%.1f)", p->body_jump, steps(p->body_jump));
+    addHeight("duke_eye", p->body_eye, s_effEye[pn]);
+    addHeight("duke_clear", p->body_clear, s_effClear[pn]);
+    addHeight("duke_crouch", p->body_crouch, s_effCrouch[pn]);
+    if (p->body_width != s_effWidth[pn])
+        Bsprintf(lines[n++], "%-11s : %d, limited to %d", "duke_width", p->body_width, s_effWidth[pn]);
     else
-        Bsprintf(jump, "stock");
-    Bsprintf(buf, "width %d   step %d (%.1f)   jump %s   run %d%%",
-             p->body_width, p->body_step, steps(p->body_step), jump, p->body_run);
-    printext256(x, y += 9, 31, -1, buf, tsize);
+        Bsprintf(lines[n++], "%-11s : %d", "duke_width", p->body_width);
+    addHeight("duke_step", p->body_step, s_effStep[pn]);
+    addHeight("duke_jump", p->body_jump, s_effJump[pn]);
+    Bsprintf(lines[n++], "%-11s : %g", "duke_run", s_effRun[pn] / 1000.f);
 
-    int const eyeNow = (p->truefz - p->pos.z) >> 4;
-    int const rise = s_bodyRise[snum] >> 4;
-    Bsprintf(buf, "now: eye above floor %d (%.1f)   speed %d a second   last jump %d (%.1f)",
-             eyeNow, steps(eyeNow), s_bodySpeed[snum], rise, steps(rise));
-    printext256(x, y += 9, 31, -1, buf, tsize);
+    lines[n++][0] = 0;
+
+    P_BodyHeight(val, (p->truefz - P_BodyCameraZ(p, p->pos.z)) >> 4);
+    Bsprintf(lines[n++], "%-11s : %s", "eye now", val);
+    Bsprintf(lines[n++], "%-11s : %d a second", "speed", s_bodySpeed[snum]);
+    P_BodyHeight(val, s_bodyRise[snum] >> 4);
+    P_BodyHeight(eff, (s_bodyRise[snum] >> 4) + s_effStep[pn]);
+    Bsprintf(lines[n++], "%-11s : rose %s, reaches %s", "last jump", val, eff);
+
+    int widest = 0;
+    for (int i = 0; i < n; i++)
+        widest = max(widest, (int)Bstrlen(lines[i]));
+
+    int const x = windowxy1.x + 4;
+    int const y = windowxy1.y + 4 + (ud.coords ? 9 * 8 : 0);
+    int const pad = 4;
+
+    // Tile 0 drawn dark and see-through, clipped to the panel (as the menus do).
+    rotatesprite_(0, 0, 65536 << 6, 0, 0, 127, ud.shadow_pal, 1 | 2 | 8 | 16, 0, 0,
+                  x - pad, y - pad, x + widest * charW + pad, y + n * lineH + pad);
+
+    for (int i = 0; i < n; i++)
+        printext256(x, y + i * lineH, 31, -1, lines[i], tsize);
 }
 
 void P_ProcessInput(int snum)
@@ -3856,7 +3942,7 @@ void P_ProcessInput(int snum)
     int const trueFloorDist = klabs(p->pos.z - p->truefz);
 
     /* wtf is this supposed to do? */
-    if ((lowZhit & 49152) == 16384 && sectorLotag == ST_1_ABOVE_WATER && trueFloorDist > PHEIGHT + (16 << 8))
+    if ((lowZhit & 49152) == 16384 && sectorLotag == ST_1_ABOVE_WATER && trueFloorDist > p->spritezoffset + (16 << 8))  // MAISIE9: stock PHEIGHT
         sectorLotag = 0;
 
     // HACK HACK HACK: Big brutal hack to adjust player z if TROR water is too shallow.
@@ -3967,7 +4053,7 @@ void P_ProcessInput(int snum)
         {
             if (p->on_warping_sector == 0)
             {
-                if (klabs(p->pos.z - floorZ) > (PHEIGHT >> 1))
+                if (klabs(p->pos.z - floorZ) > (p->spritezoffset >> 1))  // MAISIE9: stock PHEIGHT
                     p->pos.z += 348;
             }
             else
@@ -4188,9 +4274,9 @@ void P_ProcessInput(int snum)
             p->vel.z = 0;
         }
 
-        if ((p->on_warping_sector == 0 || ceilZ != p->truecz) && p->pos.z < ceilZ + PMINHEIGHT)
+        if ((p->on_warping_sector == 0 || ceilZ != p->truecz) && p->pos.z < ceilZ + p->body_ceildist)  // MAISIE9: stock PMINHEIGHT
         {
-            p->pos.z = ceilZ + PMINHEIGHT;
+            p->pos.z = ceilZ + p->body_ceildist;
             p->vel.z = 0;
         }
 
@@ -4519,7 +4605,8 @@ void P_ProcessInput(int snum)
 
         int const checkWalkSound = sintable[p->bobcounter & 2047] >> 12;
 
-        if ((trueFloorDist < PHEIGHT + (8 << 8) || p->spritebridge) && (checkWalkSound == 1 || checkWalkSound == 3))
+        if ((trueFloorDist < p->spritezoffset + (8 << 8) || p->spritebridge)  // MAISIE9: stock PHEIGHT
+        && (checkWalkSound == 1 || checkWalkSound == 3))
         {
             if (/*p->spritebridge == 0 &&*/ p->walking_snd_toggle == 0 && p->on_ground)
             {
@@ -4555,10 +4642,10 @@ void P_ProcessInput(int snum)
         if (p->jetpack_on == 0 && p->inv_amount[GET_STEROIDS] > 0 && p->inv_amount[GET_STEROIDS] < 400)
             doubvel <<= 1;
 
-        // MAISIE9: running speed as a percentage of stock
-        int const runPct = TEST_SYNC_KEY(playerBits, SK_RUN) ? p->body_run : 100;
-        p->vel.x += ((pInput->fvel * doubvel) << 6) * runPct / 100;
-        p->vel.y += ((pInput->svel * doubvel) << 6) * runPct / 100;
+        // MAISIE9: running speed, thousandths of stock
+        int const runScale = TEST_SYNC_KEY(playerBits, SK_RUN) ? p->body_runscale : 1000;
+        p->vel.x += ((pInput->fvel * doubvel) << 6) * runScale / 1000;
+        p->vel.y += ((pInput->svel * doubvel) << 6) * runScale / 1000;
 
         if ((aplWeaponWorksLike[p->curr_weapon][snum] == KNEE_WEAPON && p->kickback_pic > 10 && p->on_ground) || (p->on_ground && TEST_SYNC_KEY(playerBits, SK_CROUCH)))
         {
@@ -4671,7 +4758,8 @@ HORIZONLY:
         }
     }
 
-    if (p->cursectnum >= 0 && trueFloorDist < PHEIGHT && p->on_ground && sectorLotag != 1 && shrunk == 0 && sector[p->cursectnum].lotag == ST_1_ABOVE_WATER)
+    if (p->cursectnum >= 0 && trueFloorDist < p->spritezoffset && p->on_ground  // MAISIE9: stock PHEIGHT
+        && sectorLotag != 1 && shrunk == 0 && sector[p->cursectnum].lotag == ST_1_ABOVE_WATER)
         if (!A_CheckSoundPlaying(playerSprite, DUKE_ONWATER))
             A_PlaySound(DUKE_ONWATER, playerSprite);
 

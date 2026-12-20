@@ -1204,9 +1204,9 @@ SKIPWALLCHECK:
                     continue;
                 }
 
-                if (sj->picnum == APLAYER) sj->z -= PHEIGHT;
+                if (sj->picnum == APLAYER) sj->z -= g_player[sj->yvel].ps->spritezoffset;  // MAISIE9: stock PHEIGHT
                 d = dist(s, sj);
-                if (sj->picnum == APLAYER) sj->z += PHEIGHT;
+                if (sj->picnum == APLAYER) sj->z += g_player[sj->yvel].ps->spritezoffset;
 
                 if (d < r && cansee(sj->x, sj->y, sj->z-(8<<8), sj->sectnum, s->x, s->y, s->z-(12<<8), s->sectnum))
                 {
@@ -2004,7 +2004,7 @@ static void P_FinishWaterChange(int const spriteNum, DukePlayer_t* const pPlayer
     changespritesect(spriteNum, newSector);
 
     vec3_t vect = pPlayer->pos;
-    vect.z += PHEIGHT;//pPlayer->spritezoffset;
+    vect.z += pPlayer->spritezoffset;  // MAISIE9: stock PHEIGHT
     setsprite(pPlayer->i, &vect);
 
     P_UpdateScreenPal(pPlayer);
@@ -2118,7 +2118,7 @@ void G_MovePlayerSprite(int playerNum)
     {
         s->xy = p->opos.xy;
 
-        actor[p->i].bpos.z = s->z = p->opos.z + PHEIGHT;
+        actor[p->i].bpos.z = s->z = p->opos.z + p->spritezoffset;  // MAISIE9: stock PHEIGHT
         s->ang = fix16_to_int(p->oq16ang);
         setspritez(p->i, &s->xyz);
     }
@@ -4292,7 +4292,7 @@ static void G_MoveTransports(void)
 
                                 pPlayer->bobposx = pPlayer->opos.x = pPlayer->pos.x = sprite[OW(i)].x;
                                 pPlayer->bobposy = pPlayer->opos.y = pPlayer->pos.y = sprite[OW(i)].y;
-                                pPlayer->opos.z = pPlayer->pos.z = sprite[OW(i)].z - PHEIGHT;
+                                pPlayer->opos.z = pPlayer->pos.z = sprite[OW(i)].z - pPlayer->spritezoffset;  // MAISIE9: stock PHEIGHT
 
                                 changespritesect(j, sprite[OW(i)].sectnum);
                                 pPlayer->cursectnum = sprite[j].sectnum;
@@ -8013,7 +8013,7 @@ static void G_MoveEffectors(void)   //STATNUM 3
                     g_player[p].ps->opos.x = g_player[p].ps->pos.x;
                     g_player[p].ps->opos.y = g_player[p].ps->pos.y;
 
-                    setspritez_old(g_player[p].ps->i,g_player[p].ps->pos.x,g_player[p].ps->pos.y,g_player[p].ps->pos.z+PHEIGHT);
+                    setspritez_old(g_player[p].ps->i,g_player[p].ps->pos.x,g_player[p].ps->pos.y,g_player[p].ps->pos.z+g_player[p].ps->spritezoffset);  // MAISIE9: stock PHEIGHT
                 }
 
                 pSector->floorxpanning-=x>>3;
@@ -8142,7 +8142,7 @@ static void G_MoveEffectors(void)   //STATNUM 3
 
             p = myconnectindex;
             if (g_player[p].ps->cursectnum == pSprite->sectnum && g_player[p].ps->on_ground)
-                if (klabs(g_player[p].ps->pos.z-g_player[p].ps->truefz) < PHEIGHT+(9<<8))
+                if (klabs(g_player[p].ps->pos.z-g_player[p].ps->truefz) < g_player[p].ps->spritezoffset+(9<<8))  // MAISIE9: stock PHEIGHT
                 {
                     fricxv += x<<3;
                     fricyv += l<<3;
