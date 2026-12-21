@@ -3832,6 +3832,7 @@ void P_ApplyBodyCvars(void)
 
 // For the readout: speed, and how far the last jump lifted him.
 static int32_t s_bodySpeed[MAXPLAYERS], s_bodyRise[MAXPLAYERS];
+static int32_t s_dbgSect[MAXPLAYERS], s_dbgCZ[MAXPLAYERS], s_dbgCHit[MAXPLAYERS], s_dbgFZ[MAXPLAYERS], s_dbgFHit[MAXPLAYERS];
 static int32_t s_bodyStartZ[MAXPLAYERS], s_bodyTopZ[MAXPLAYERS];
 static vec2_t  s_bodyLastXY[MAXPLAYERS];
 static uint8_t s_bodyInAir[MAXPLAYERS];
@@ -3881,15 +3882,13 @@ static void P_BodyHeight(char *buf, int mu)
         Bsprintf(buf, "%d (%.1f)", mu, mu / 64.f);
 }
 
-// The on-screen readout (DNdebug 1), on a dark see-through panel.
+// The on-screen readout (DNdebug 1 to 3), on a dark see-through panel.
 void P_DrawBodyDebug(int snum)
 {
     auto const p = g_player[snum].ps;
     int const pn = snum;
-    int const tsize = 0;  // the larger of the engine's two text sizes, always
-    int const charW = tsize ? 4 : 8, lineH = tsize ? 7 : 9;
 
-    char lines[24][160], val[48], eff[48];
+    char lines[32][160], val[48], eff[48];
     int n = 0;
 
     auto addHeight = [&](char const *name, int want, int have) {
@@ -3935,24 +3934,61 @@ void P_DrawBodyDebug(int snum)
     P_BodyHeight(val, (floorNow - p->pos.z) >> 4);
     Bsprintf(lines[n++], "%-11s : %s", "X now", val);
 
-    int widest = 0;
+    // What the game found above and below him (heights in map units, up is
+    // positive), and what set each: a sector, or a sprite and its tile.
+    auto describeHit = [](char *buf, int hit) {
+        if (hit >= 0 && (hit & 49152) == 49152)
+        {
+            int const sp = hit & (MAXSPRITES - 1);
+            Bsprintf(buf, "sprite %d (tile %d)", sp, TrackerCast(sprite[sp].picnum));
+        }
+        else if (hit >= 0 && (hit & 49152) == 16384)
+            Bsprintf(buf, "sector %d", hit & (MAXSECTORS - 1));
+        else
+            Bsprintf(buf, "nothing (%d)", hit);
+    };
+    lines[n++][0] = 0;
+    Bsprintf(lines[n++], "%-11s : %d", "sector now", s_dbgSect[snum]);
+    describeHit(val, s_dbgCHit[snum]);
+    Bsprintf(lines[n++], "%-11s : %.1f, set by %s", "ceiling hit", -s_dbgCZ[snum] / 16.f, val);
+    describeHit(val, s_dbgFHit[snum]);
+    Bsprintf(lines[n++], "%-11s : %.1f, set by %s", "floor hit", -s_dbgFZ[snum] / 16.f, val);
+    Bsprintf(lines[n++], "%-11s : %.1f to %.1f", "own sector", -p->truefz / 16.f, -p->truecz / 16.f);
+    Bsprintf(lines[n++], "%-11s : %.1f", "head now", -(p->pos.z - p->offset_X_V) / 16.f);
+
+    // DNdebug N: each line is N per cent of the screen's height (1 to 3).
+    // Drawn in the game's own small HUD font, which scales with the screen,
+    // against the right-hand edge so it never covers DNCOORDS (top left).
+    // Layout in the 320 by 200 screen at full size, then scaled by zoom
+    // about the panel's top-right corner (R, T).
+    int32_t const zoom = divscale16(clamp(DNdebug, 1, 3) * 2, 7);  // a line is 7 units of 200
+    int const lineH = 7, labelW = 52, panelW = 230, pad = 3, R = 317, T = 2;
+    auto sx = [&](int u) { return R - mulscale16(R - u, zoom); };
+    auto sy = [&](int u) { return T + mulscale16(u - T, zoom); };
+    int const left = R - panelW;
+
+    // The dark see-through panel (the HUD's own, BETASCREEN stretched).
+    int32_t const wide = scale(120, xdim, ydim) - 160;  // widescreen offset, as RS_ALIGN_R uses
+    rotatesprite_(0, 0, 65536, 0, BETASCREEN, 0, 4, RS_AUTO | RS_TOPLEFT | RS_STRETCH | RS_TRANS1, 0, 0,
+                  get_xdim(sx(left - pad) + wide), get_ydim(sy(T - pad)), get_xdim(R + pad + wide), get_ydim(sy(T + n * lineH + pad)));
+
     for (int i = 0; i < n; i++)
-        widest = max(widest, (int)Bstrlen(lines[i]));
-
-    int const x = windowxy1.x + 4;
-    int const y = windowxy1.y + 4 + (ud.coords ? 9 * 8 : 0);
-    int const pad = 4;
-
-    // The dark see-through panel: tile 0 placed at the panel's top-left corner
-    // and stretched over it, in screen pixels (no 320 by 200 scaling).
-    int const x1 = x - pad, y1 = y - pad;
-    int const x2 = x + widest * charW + pad, y2 = y + n * lineH + pad;
-    int const tw = max<int>(1, tilesiz[0].x), th = max<int>(1, tilesiz[0].y);
-    int32_t const zoom = max(((x2 - x1) << 16) / tw, ((y2 - y1) << 16) / th) + 65536;
-    rotatesprite_(x1 << 16, y1 << 16, zoom, 0, 0, 127, ud.shadow_pal, 1 | 8 | 16, 0, 0, x1, y1, x2, y2);
-
-    for (int i = 0; i < n; i++)
-        printext256(x, y + i * lineH, 31, -1, lines[i], tsize);
+    {
+        if (!lines[i][0])
+            continue;
+        char label[48];
+        char const *colon = Bstrstr(lines[i], " : ");
+        char const *value = colon ? colon + 3 : lines[i];
+        int const ll = colon ? min<int>(colon - lines[i], 47) : 0;
+        Bmemcpy(label, lines[i], ll);
+        label[ll] = 0;
+        int const ly = sy(T + i * lineH);
+        if (ll)
+            G_ScreenText(MINIFONT, sx(left), ly, zoom, 0, 0, label, -127, 0, RS_AUTO | RS_NOCLIP | RS_TOPLEFT | RS_ALIGN_R,
+                         0, 3, 5, 1, 1, TEXT_UPPERCASE, 0, 0, xdim, ydim);
+        G_ScreenText(MINIFONT, sx(left + labelW), ly, zoom, 0, 0, value, -127, 0, RS_AUTO | RS_NOCLIP | RS_TOPLEFT | RS_ALIGN_R,
+                     0, 3, 5, 1, 1, TEXT_UPPERCASE, 0, 0, xdim, ydim);
+    }
 }
 
 void P_ProcessInput(int snum)
@@ -4013,6 +4049,10 @@ void P_ProcessInput(int snum)
 
     getzrange(&p->pos, p->cursectnum, &ceilZ, &highZhit, &floorZ, &lowZhit, p->body_radius - 1, CLIPMASK0);
     yax_getzsofslope(p->cursectnum, p->pos.x, p->pos.y, &p->truecz, &p->truefz);
+    // MAISIE9: what the game found above and below him, for DNdebug.
+    s_dbgSect[snum] = p->cursectnum;
+    s_dbgCZ[snum] = ceilZ, s_dbgCHit[snum] = highZhit;
+    s_dbgFZ[snum] = floorZ, s_dbgFHit[snum] = lowZhit;
 
     int const trueFloorDist = klabs(p->pos.z - p->truefz);
 

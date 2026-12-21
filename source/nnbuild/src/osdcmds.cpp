@@ -965,7 +965,7 @@ osdcvardata_t cvar[] =
     { "DNjump", "highest floor Duke can jump up onto, map units (stock 1338)", (void*)&DNjump, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 8000 },
     { "DNairstep", "mid-jump, how far above his feet a floor can be and he still gets onto it, map units (stock 320; 0 = his feet must clear it)", (void*)&DNairstep, CVAR_INT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 2000 },
     { "DNrun", "Duke's running speed, a factor (stock 1)", (void*)&DNrun, CVAR_FLOAT | CVAR_FUNCPTR | CVAR_NOSAVE, 0, 10 },
-    { "DNdebug", "show Duke's settings on screen" CVAR_BOOL_OPTSTR, (void*)&DNdebug, CVAR_BOOL | CVAR_NOSAVE, 0, 1 },
+    { "DNdebug", "show Duke's settings on screen: 0 off, 1 to 3 = each line that per cent of the screen's height", (void*)&DNdebug, CVAR_INT | CVAR_NOSAVE, 0, 3 },
     { "cl_masterserver", "cl_masterserver: address (host[:port]) of the masterserver the in-game lobby queries and reports to", (void*)g_masterServerAddr, CVAR_STRING, 0, sizeof(g_masterServerAddr) },
     { "cl_preferipv6", "cl_preferipv6: when a listed server answers over IPv6 and IPv4, join over IPv6 (0: over whichever answers first)", (void*)&g_netPreferIPv6, CVAR_BOOL, 0, 1 },
     { "sv_hostport", "sv_hostport: the UDP port that HOST GAME in the menu listens on (1025 to 65534; 23513 is the standard one)", (void*)&g_netHostPort, CVAR_INT, NET_PORT_MIN, NET_PORT_MAX },
