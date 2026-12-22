@@ -350,6 +350,7 @@ static const _prprogrambit   prprogrambits[PR_BIT_COUNT] = {
         "  result.rgb = mix(texelNear, texelFar, fract(shadeLookup));\n"
         "  result.a = float(colorIndex != 256.0);\n"
         "#endif\n"
+        "  diffuseTexel.a = float(colorIndex != 256.0);\n"
         "\n",
     },
     {
@@ -675,6 +676,11 @@ static const _prprogrambit   prprogrambits[PR_BIT_COUNT] = {
         "  vec3 lightTexel = vec3(1.0, 1.0, 1.0);\n"
         "\n",
         // frag_prog
+        // The second and later lights draw the plane again.  Without the texture's own alpha here, the see-through
+        // pixels of a masked sprite pass the alpha test in those passes and hide whatever is drawn behind them later.
+        "#ifdef PR_LIGHTING_PASS\n"
+        "  result.a = diffuseTexel.a;\n"
+        "#endif\n"
         "  vec4 v_cc = vec4(u_colorCorrection.x - 1.0, 0.5 * -(u_colorCorrection.y - 1.0), -(u_colorCorrection.z - 1.0), 1.0);\n"
         "  gl_FragColor =\n"
         "               mat4(c_vec2_zero_one.yxxx, c_vec2_zero_one.xyxx, c_vec2_zero_one.xxyx, v_cc.xxxw) *\n"
