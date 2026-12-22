@@ -113,7 +113,6 @@ char *osx_gethomedir(void)
     if (Cpath)
         returnpath = Xstrdup(Cpath);
 
-    [path release];
 
     return returnpath;
 }
@@ -131,7 +130,6 @@ char *osx_getsupportdir(int32_t local)
             returnpath = Xstrdup(Cpath);
     }
 
-    [paths release];
 
     return returnpath;
 }
@@ -150,7 +148,6 @@ char *osx_getappdir(void)
     }
 
     resUrl = CFBundleCopyResourcesDirectoryURL(mainBundle);
-    CFRelease(mainBundle);
     if (!resUrl) {
         return NULL;
     }
@@ -188,7 +185,6 @@ char *osx_getapplicationsdir(int32_t local)
             returnpath = Xstrdup(Cpath);
     }
 
-    [paths release];
 
     return returnpath;
 }
@@ -206,7 +202,6 @@ char *osx_getdocumentsdir(int32_t local)
             returnpath = Xstrdup(Cpath);
     }
 
-    [paths release];
 
     return returnpath;
 }
