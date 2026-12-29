@@ -2103,6 +2103,9 @@ static void         polymer_displayrooms(const int16_t dacursectnum)
         if (mirrorlist[i].wallnum >= 0)
             renderPrepareMirror(globalposx, globalposy, globalposz, qglobalang, qglobalhoriz,
                                 mirrorlist[i].wallnum, &gx, &gy, &viewangle);
+        // Polymer draws its mirrors itself and never calls renderCompleteMirror(). Left set, this flag sends
+        // everything drawn later in 8-bit (the editor's 2D mode, camera screens) to the mirror's hidden buffer.
+        inpreparemirror = 0;
 
         gx = globalposx;
         gy = globalposy;
@@ -3085,8 +3088,10 @@ static void polymer_drawsector(int16_t sectnum, int32_t domasks)
     int32_t ceilZ, floorZ;
     getzsofslope(sectnum, globalposx, globalposy, &ceilZ, &floorZ);
 
+    // The editor's pick pass (searchit == 2) also takes parallaxed planes, but not the join between two stacked
+    // layers: it isn't drawn, so choosing it hid whatever is seen through it.
     if (globalposz <= floorZ) {
-        if (draw || (searchit == 2)) {
+        if (draw || (searchit == 2 && !(sec->floorstat & 1024))) {
             if (searchit == 2) {
                 polymer_drawsearchplane(&s->floor, oldcolor, 0x02, (GLubyte *) &sectnum);
             }
@@ -3126,7 +3131,7 @@ static void polymer_drawsector(int16_t sectnum, int32_t domasks)
     }
 
     if (globalposz >= ceilZ) {
-        if (draw || (searchit == 2)) {
+        if (draw || (searchit == 2 && !(sec->ceilingstat & 1024))) {
             if (searchit == 2) {
                 polymer_drawsearchplane(&s->ceil, oldcolor, 0x01, (GLubyte *) &sectnum);
             }
