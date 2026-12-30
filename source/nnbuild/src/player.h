@@ -246,6 +246,7 @@ void P_DropWeapon(DukePlayer_t* p);
 void P_UpdateScreenPal(DukePlayer_t* p);
 void P_QuickKill(DukePlayer_t* p);
 void P_GetInput(int snum, bool uncapped);
+void P_MouseUsedUp(input_t *input);
 void P_ProcessInput(int snum);
 
 // MAISIE9: Duke's body settings (console variables DNeye and so on).

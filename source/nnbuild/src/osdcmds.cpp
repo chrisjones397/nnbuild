@@ -1827,7 +1827,7 @@ int registerosdcommands(void)
 //    OSD_RegisterFunction("setbrightness","setbrightness <value>: changes brightness (obsolete)", osdcmd_setbrightness);
     OSD_RegisterFunction("give","give <all|health|weapons|ammo|armor|keys|inventory>: gives requested item", osdcmd_give);
     OSD_RegisterFunction("god","god: toggles god mode", osdcmd_god);
-    OSD_RegisterFunction("DNpreset","DNpreset <stock|chris>: sets all of Duke's DN settings at once", osdcmd_dnpreset);
+    OSD_RegisterFunction("DNpreset","DNpreset <stock|dev|demo|bigger>: sets all of Duke's DN settings and the field of view at once", osdcmd_dnpreset);
 
     OSD_RegisterFunction("initgroupfile","initgroupfile <path>: adds a grp file into the game filesystem", osdcmd_initgroupfile);
     OSD_RegisterFunction("inittimer","debug", osdcmd_inittimer);

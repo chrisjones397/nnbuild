@@ -1983,6 +1983,21 @@ void P_DisplayWeapon(int snum)
 int g_myAimMode = 0, g_myAimStat = 0, g_oldAimStat = 0;
 int32_t mouseyaxismode = -1;
 
+// MAISIE9: the mouse's share of the turning and looking in the last P_GetInput.
+static fix16_t s_mouseAvel, s_mouseHorz;
+
+// The main loop reads the mouse once a frame, but works through several game
+// ticks when a frame has taken longer than one (under 30 frames a second).
+// Every tick got the whole reading, so the slower the picture, the further the
+// same movement of the hand turned him. The first tick uses it up now; keys
+// and sticks, which are held, still count in every tick.
+void P_MouseUsedUp(input_t *input)
+{
+    input->q16avel = fix16_ssub(input->q16avel, s_mouseAvel);
+    input->q16horz = fix16_ssub(input->q16horz, s_mouseHorz);
+    s_mouseAvel = s_mouseHorz = 0;
+}
+
 void P_GetInput(int snum, bool uncapped)
 {
     static ControlInfo info;
@@ -1990,6 +2005,8 @@ void P_GetInput(int snum, bool uncapped)
     int32_t turnamount;
     int32_t keymove;
     DukePlayer_t *p = g_player[snum].ps;
+
+    s_mouseAvel = s_mouseHorz = 0;
 
     if ((ud.gm&MODE_MENU) || ud.limit_hit || (ud.gm&MODE_TYPE)
         || (ud.pause_on && !KB_KeyPressed(sc_Pause))
@@ -2078,6 +2095,9 @@ void P_GetInput(int snum, bool uncapped)
         tempInput.fvel = -(info.mousey >> 3);
 
     if (ud.mouseflip) tempInput.q16horz = -tempInput.q16horz;
+
+    s_mouseAvel = tempInput.q16avel;   // MAISIE9: see P_MouseUsedUp
+    s_mouseHorz = tempInput.q16horz;
 
 
     if (running)
@@ -2246,6 +2266,7 @@ void P_GetInput(int snum, bool uncapped)
         localInput.svel = 0;
         localInput.q16avel = 0;
         localInput.q16horz = 0;
+        s_mouseAvel = s_mouseHorz = 0;
         return;
     }
 
@@ -3782,13 +3803,17 @@ void P_ResetBody(DukePlayer_t *p)
     P_SetBody(p);
 }
 
-// MAISIE9: named sets of DN settings, chosen with the console command DNpreset.
-// Each preset sets every DN setting (DNdebug apart). "chris" is stock except
-// for his four measured values (scale 376 map units a metre).
-typedef struct { const char *name; int32_t eye, stature, crouch, span, step, jump, airstep; float run; } bodypreset_t;
+// MAISIE9: named sets of settings, chosen with the console command DNpreset:
+// Duke's body (every DN setting, DNdebug apart) and the field of view. The
+// map's GAME.CON has the same list, in the same order, in its variable
+// "preset", and adds whether Mum snores; the command sets that too, so that
+// the script doesn't put its own choice back when he respawns.
+typedef struct { const char *name; int32_t eye, stature, crouch, span, step, jump, airstep; float run; int32_t fov; } bodypreset_t;
 static const bodypreset_t g_bodyPresets[] = {
-    { "stock", BODY_EYE, BODY_CLEAR, BODY_CROUCH, BODY_SPAN, BODY_STEP, BODY_JUMP, BODY_AIRSTEP, 1.f },
-    { "chris", BODY_EYE, 672,        BODY_CROUCH, 192,       256,       416,       0,            1.f },
+    { "stock",  BODY_EYE, BODY_CLEAR, BODY_CROUCH, BODY_SPAN, BODY_STEP, BODY_JUMP, BODY_AIRSTEP, 1.f,   90 },
+    { "dev",    BODY_EYE, 672,        BODY_CROUCH, 192,       160,       416,       160,          1.f,   70 },  // his measured Duke
+    { "demo",   BODY_EYE, 672,        BODY_CROUCH, 192,       160,       416,       160,          1.f,   70 },  // the same; she snores
+    { "bigger", 533,      560,        293,         160,       133,       347,       133,          .833f, 70 },  // dev / 1.2: a house 20 per cent bigger
 };
 
 void P_ListBodyPresets(void)
@@ -3801,8 +3826,9 @@ void P_ListBodyPresets(void)
 
 int P_BodyPreset(const char *name)
 {
-    for (auto const &bp : g_bodyPresets)
+    for (int n = 0; n < ARRAY_SSIZE(g_bodyPresets); n++)
     {
+        auto const &bp = g_bodyPresets[n];
         if (Bstrcasecmp(name, bp.name))
             continue;
 
@@ -3810,7 +3836,10 @@ int P_BodyPreset(const char *name)
         DNstep = bp.step; DNjump = bp.jump; DNairstep = bp.airstep; DNrun = bp.run;
         OSD_Printf("DNpreset %s: DNeye %d, DNstature %d, DNcrouch %d, DNspan %d, DNstep %d, DNjump %d, DNairstep %d, DNrun %g\n",
                    bp.name, DNeye, DNstature, DNcrouch, DNspan, DNstep, DNjump, DNairstep, DNrun);
+        ud.fov = bp.fov;
         P_ApplyBodyCvars();
+        if (numplayers < 2 && g_player[myconnectindex].ps)
+            Gv_SetVarByLabel("preset", n, g_player[myconnectindex].ps->i, myconnectindex);
         return 1;
     }
     return 0;

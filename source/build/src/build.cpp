@@ -502,6 +502,21 @@ void M32_DrawRoomsAndMasks(void)
 
     VM_OnEvent(EVENT_PREDRAW3DSCREEN, -1);
 
+#ifdef POLYMER
+    // Finding what the mouse points at costs a whole extra drawing of the scene, so do it at most ten
+    // times a second; in between, the last answer stands.
+    if (videoGetRenderMode() == REND_POLYMER && searchit == 2)
+    {
+        static uint32_t lastpick;
+        uint32_t const now = timerGetTicks();
+
+        if (lastpick && now - lastpick < 100)
+            searchit = 0;
+        else
+            lastpick = now;
+    }
+#endif
+
     yax_preparedrawrooms();
     drawrooms(pos.x,pos.y,pos.z,ang,horiz,cursectnum);
     yax_drawrooms(editorEventAnalyzeSprites, cursectnum, 0, 0);

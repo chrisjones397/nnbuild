@@ -10614,6 +10614,8 @@ MAIN_LOOP_RESTART:
                     ototalclock += TICSPERFRAME;
 
                     Net_HandleInput();
+                    if (!g_netServerConsole)
+                        P_MouseUsedUp(&netInput);   // MAISIE9
 
                     if (((ud.show_help == 0 && (ud.gm & MODE_MENU) != MODE_MENU) || ud.recstat == 2 || (ud.multimode > 1))
                         && (ud.gm & MODE_GAME))
