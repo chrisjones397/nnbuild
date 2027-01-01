@@ -55,6 +55,7 @@ static int G_PrintLobbyList(const char *masterAddr)
 int32_t g_commandSetup = 0;
 int32_t g_noSetup = 0;
 int32_t g_noAutoLoad = 0;
+int32_t g_commandLineSkin = -1;    // -skn, or -1
 int32_t g_noSound = 0;
 int32_t g_noMusic = 0;
 int32_t g_noLogoAnim = 0;
@@ -270,7 +271,7 @@ static void G_ShowParameterHelp(void)
         "-gjs, --gen-js [name]\tCreate autojs/<name>/ JavaScript mod starter and exit\n"
         "-gts, --gen-ts [name]\tCreate autojs/<name>/ TypeScript mod starter and exit\n"
         "-js, --js [file.js]\tLoad a JavaScript user script\n"
-        "-skn, --skin <name|#>\tPlayer multiplayer skin/profile (e.g. Duke, LoWang, Shelly)\n"
+        "-skn, --skin <name|#>\tPlayer multiplayer skin/profile (e.g. Duke, LoWang, Shelly, Custom)\n"
         "-sm, --skip-menu\tSkip the game picker and native startup window\n"
         "-m, --menu\t\tForce the native startup window (overrides -sm)\n"
         "-sc, --skip-cinema\tSkip startup cinematics and logo animations\n"
@@ -765,7 +766,7 @@ void G_CheckCommandLine(int argc, char const* const* argv)
                         int32_t const skin = P_SkinIndexFromName(skinName);
                         if (skin >= 0)
                         {
-                            ud.skin = skin;
+                            ud.skin = g_commandLineSkin = skin;
                             LOG_F(INFO, "Player skin/profile: %s (%d)", P_SkinName(skin), skin);
                         }
                         else

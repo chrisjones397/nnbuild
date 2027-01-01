@@ -1535,6 +1535,7 @@ void A_DoGuts(int sp, int gtype, int n)
     // is network-synced and the count/krand use is unchanged, so it can't desync.
     if ((gtype == DUKETORSO || gtype == DUKEGUN || gtype == DUKELEG)
         && s->picnum == APLAYER && (unsigned)s->yvel < (unsigned)MAXPLAYERS
+        && g_player[s->yvel].pskin != PLAYERSKIN_CUSTOM  // needs a local file, so it must not decide what spawns
         && P_ValidateSkin(g_player[s->yvel].pskin))
         gtype = JIBS6;
 

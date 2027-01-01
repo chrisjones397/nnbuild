@@ -3480,6 +3480,16 @@ void P_CheckSectors(int snum)
 
         i = P_FindWall(p,&hitscanwall);
 
+        if (i < 1280 && hitscanwall >= 0 && wall[hitscanwall].overpicnum == MIRROR && snum == screenpeek
+            && P_ValidateSkin(g_player[snum].pskin) == PLAYERSKIN_CUSTOM && S_SoundIsValid(P_CustomSkinMirrorSound())
+            && P_CustomSkinMirrorSound() > 0)
+        {
+            // The custom skin has its own line for a mirror.
+            if (!A_CheckSoundPlaying(p->i, P_CustomSkinMirrorSound()))
+                A_PlaySound(P_CustomSkinMirrorSound(), p->i);
+            return;
+        }
+
         if (i < 1280 && hitscanwall >= 0 && wall[hitscanwall].overpicnum == MIRROR)
             if (wall[hitscanwall].lotag > 0 && !A_CheckSoundPlaying(p->i,wall[hitscanwall].lotag) && snum == screenpeek)
             {

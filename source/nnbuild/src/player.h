@@ -266,7 +266,11 @@ int32_t P_BodyCameraZ(DukePlayer_t const *p, int32_t z);
 // profiles require their source game's data and currently fall back to the
 // native player sprite for rendering while keeping the selected character's
 // voice.
-#define MAXPLAYERSKINS 10
+// PLAYERSKIN_CUSTOM is the player's own character, described by the file
+// playerskin.cfg (see P_LoadCustomSkin). The menu doesn't offer it: it is set
+// with -skn custom, or the console variable skin.
+#define PLAYERSKIN_CUSTOM 10
+#define MAXPLAYERSKINS 11
 extern const char *g_playerSkinNames[MAXPLAYERSKINS];
 int32_t P_SkinBaseTile(int32_t skin);
 int32_t P_ValidateSkin(int32_t skin);
@@ -282,6 +286,12 @@ int32_t P_SkinVoiceGame(int32_t skin);
 void P_GetSkinFrame(int32_t skin, int32_t aplayerStartFrame, int32_t aplayerNumFrames, int32_t *startFrame, int32_t *numFrames, int32_t *viewType);
 int32_t P_SkinRenderTile(int32_t skin, int32_t aplayerStartFrame, int32_t aplayerNumFrames, int32_t curframe, int32_t direction);
 int32_t P_SkinReferenceTile(int32_t skin);
+void P_LoadCustomSkin(void);
+int32_t P_CustomSkinAvailable(void);
+int32_t P_CustomSkinSize(void);
+int32_t P_CustomSkinMirrorSound(void);
+int32_t P_CustomSkinTile(int32_t playerNum, int32_t aplayerStartFrame, int32_t aplayerNumFrames, int32_t aplayerDelay, int32_t direction);
+int32_t P_CustomSkinCorpseTile(int32_t playerNum, int32_t spriteNum, int32_t direction);
 int32_t P_SkinFootOffset(int32_t picnum, int32_t yrepeat, int32_t cstat, int32_t alsotileyofs);
 int32_t P_SkinRemapVoice(int32_t skin, int32_t soundNum, int32_t playerDead);
 

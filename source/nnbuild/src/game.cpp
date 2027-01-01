@@ -6460,6 +6460,16 @@ void G_DoSpriteAnimations(int32_t x, int32_t y, int32_t z, int32_t a, int32_t sm
                 // draw that skin's dead frame instead.
                 int32_t const ow = s->owner;
                 int32_t const dp = (ow >= 0 && sprite[ow].picnum == APLAYER) ? sprite[ow].yvel : -1;
+                if ((unsigned)dp < MAXPLAYERS && P_ValidateSkin(g_player[dp].pskin) == PLAYERSKIN_CUSTOM)
+                {
+                    t->picnum  = P_CustomSkinCorpseTile(dp, i, getofs_viewtype<8>(s->ang - a));
+                    t->cstat  &= ~4;
+                    t->pal     = t->pal == 1 ? 1 : 0;
+                    t->xrepeat = t->yrepeat = P_CustomSkinSize();
+                    t->yoffset = 0;
+                    t->z       = actor[i].floorz - P_SkinFootOffset(t->picnum, t->yrepeat, t->cstat, 1);
+                    break;
+                }
                 if ((unsigned)dp < MAXPLAYERS && t->pal != 1 && P_ValidateSkin(g_player[dp].pskin)
                     && P_SkinHasRenderableArt(g_player[dp].pskin))
                 {
@@ -6754,6 +6764,37 @@ void G_DoSpriteAnimations(int32_t x, int32_t y, int32_t z, int32_t a, int32_t sm
                             t->xrepeat = t->yrepeat = 0;
                             continue;
                         }
+
+                // The player's own character: eight real angles (nothing
+                // mirrored) and its own timing. Also purely cosmetic.
+                if (s->owner >= 0 && P_ValidateSkin(g_player[p].pskin) == PLAYERSKIN_CUSTOM
+                    && (unsigned)scrofs_action + ACTION_PARAM_COUNT <= (unsigned)g_scriptSize)
+                {
+                    int32_t const oldFootOfs = P_SkinFootOffset(t->picnum, t->yrepeat, t->cstat, 0);
+                    int32_t const oldRepeat  = t->yrepeat;
+
+                    t->picnum = P_CustomSkinTile(p, apScript[scrofs_action + ACTION_STARTFRAME], apScript[scrofs_action + ACTION_NUMFRAMES],
+                                                 apScript[scrofs_action + ACTION_DELAY], getofs_viewtype<8>(s->ang - a));
+                    t->cstat &= ~4;
+                    t->pal    = t->pal == 1 ? 1 : 0;
+
+                    // Still shrinks and grows as the player's own sprite does.
+                    t->xrepeat = clamp(P_CustomSkinSize() * s->xrepeat / PLAYER_SPRITE_XREPEAT, 1, 255);
+                    t->yrepeat = clamp(P_CustomSkinSize() * s->yrepeat / PLAYER_SPRITE_YREPEAT, 1, 255);
+                    t->yoffset = clamp(t->yoffset * oldRepeat / t->yrepeat, -128, 127);
+
+                    // Feet where the player's were, and a body never below the floor.
+                    t->z += oldFootOfs - P_SkinFootOffset(t->picnum, t->yrepeat, t->cstat, 1);
+                    if (s->extra <= 0)
+                    {
+                        t->yoffset = 0;
+                        t->z = min(t->z, actor[i].floorz);
+                    }
+
+                    scrofs_action = 0;  // The generic CON action block below must not re-offset.
+                    G_MaybeTakeOnFloorPal(t, sect);
+                    break;
+                }
 
                 // Enemy skin: retarget the tsprite from APLAYER's tiles to the
                 // chosen enemy's, translating the current CON action of APLAYER
@@ -10258,6 +10299,8 @@ int Duke_app_main(int32_t argc, char const* const* argv)
     }
     loaddefinitions_game(defsfile, FALSE);
 
+    P_LoadCustomSkin();
+
     G_WorldTourLoadDeveloperCommentary();
 
     S_PrecacheSounds();
@@ -10364,6 +10407,13 @@ int Duke_app_main(int32_t argc, char const* const* argv)
 
     CONFIG_ReadSettings();
     OSD_Exec("autoexec.cfg");
+
+    // The saved settings hold a skin too; one given on the command line wins.
+    // Then give it to the player (a game started with -map has no menu to do it).
+    if (g_commandLineSkin >= 0)
+        ud.skin = g_commandLineSkin;
+    if (ud.skin)
+        G_UpdatePlayerFromMenu();
     Net_RestoreServerSettings();
 
     CONFIG_SetDefaultKeys(keydefaults, true);

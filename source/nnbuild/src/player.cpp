@@ -53,7 +53,7 @@ char pColorNames[MAXPALOOKUPS][32] = { "Auto" };
 const char *g_playerSkinNames[MAXPLAYERSKINS] = {
     "Duke", "Assault Trooper", "Assault Captain", "Octabrain",
     "Assault Commander", "Enforcer", "Pig Cop", "Alien Beast",
-    "Lo Wang", "Shelly"
+    "Lo Wang", "Shelly", "Custom"
 };
 
 // Ion Fury: its own enemies, from its scripts (scripts/names.con, enemies.con).
@@ -70,12 +70,14 @@ enum
 
 static const char *const g_furySkinNames[MAXPLAYERSKINS] = {
     "Shelly", "Cultist", "Shotgunner", "Greater Cultist", "Deacon",
-    "", "", "", "Lo Wang", ""
+    "", "", "", "Lo Wang", "", ""
 };
 
 const char *P_SkinName(int32_t skin)
 {
-    if ((unsigned)skin >= MAXPLAYERSKINS)
+    // The custom skin goes by the game's own player's name, so that the menu
+    // doesn't give it away.
+    if ((unsigned)skin >= MAXPLAYERSKINS || skin == PLAYERSKIN_CUSTOM)
         skin = 0;
     return FURY ? g_furySkinNames[skin] : g_playerSkinNames[skin];
 }
@@ -116,6 +118,9 @@ int32_t P_SkinHasEnemySpriteArt(int32_t skin)
 
 int32_t P_SkinHasRenderableArt(int32_t skin)
 {
+    if (skin == PLAYERSKIN_CUSTOM)
+        return P_CustomSkinAvailable();
+
     if (P_SkinHasEnemySpriteArt(skin))
         return 1;
 
@@ -178,6 +183,9 @@ int32_t P_SkinIndexFromName(char const *name)
     char normalized[64];
     P_NormalizeSkinName(name, normalized, sizeof(normalized));
 
+    if (!Bstrcmp(normalized, "custom"))
+        return PLAYERSKIN_CUSTOM;
+
     if (!Bstrcmp(normalized, "lowang") || !Bstrcmp(normalized, "wang") || !Bstrcmp(normalized, "shadowwarrior"))
         return 8;
 
@@ -218,6 +226,9 @@ int32_t P_ValidateSkin(int32_t skin)
 {
     if (skin <= 0 || skin >= MAXPLAYERSKINS)
         return 0;
+
+    if (skin == PLAYERSKIN_CUSTOM)
+        return P_CustomSkinAvailable() ? skin : 0;
 
     // Ion Fury: only the skins it has (its enemies, and Lo Wang).
     if (FURY && !g_furySkinNames[skin][0])
@@ -453,6 +464,229 @@ int32_t P_SkinReferenceTile(int32_t skin)
         return artCrossplayLoadForeignGameTile(ART_CROSSPLAY_GAME_SW, (int16_t)P_LoWangSourceTile(SKIN_STATE_STAND, 0, 0));
 
     return -1;
+}
+
+// The custom skin: a whole set of movements of the player's own, described by
+// the text file playerskin.cfg in the game's folders. One setting a line, //
+// starts a comment:
+//   tile <n>                  the first tile; every movement counts from it
+//   size <n>                  xrepeat and yrepeat of a full-size player
+//   mirror <n>                sound played when he uses a mirror (0: the map's)
+//   <movement> <start> <pictures> <pictures a second>
+// Every picture is eight tiles, one for each angle, his front first and then
+// round towards his left. Only drawing depends on any of this, never the
+// simulation, so it can't put a network game out of step.
+enum customseq_t
+{
+    CS_STAND, CS_WALK, CS_RUN, CS_RUNBACK, CS_LEFT, CS_RIGHT, CS_JUMP, CS_FALL,
+    CS_DUCK, CS_KNEEL, CS_CRAWL, CS_KICK, CS_FLINCH, CS_THROWN, CS_DIE, CS_COUNT,
+};
+
+static const char *const g_customSeqNames[CS_COUNT] = {
+    "stand", "walk", "run", "runback", "left", "right", "jump", "fall",
+    "duck", "kneel", "crawl", "kick", "flinch", "thrown", "die",
+};
+
+static struct
+{
+    int32_t ok, tile, size, mirror;
+    struct { int32_t start, frames, fps; } seq[CS_COUNT];
+} g_customSkin;
+
+void P_LoadCustomSkin(void)
+{
+    Bmemset(&g_customSkin, 0, sizeof(g_customSkin));
+
+    buildvfs_kfd const fp = kopen4loadfrommod("playerskin.cfg", 0);
+    if (fp == buildvfs_kfd_invalid)
+        return;
+
+    char text[4096];
+    int32_t const len = kread(fp, text, sizeof(text) - 1);
+    kclose(fp);
+    if (len <= 0)
+        return;
+    text[len] = 0;
+
+    g_customSkin.size = 12;
+
+    for (char *line = text; line && *line; )
+    {
+        char *const next = Bstrchr(line, '\n');
+        if (next)
+            *next = 0;
+        if (char *const comment = Bstrstr(line, "//"))
+            *comment = 0;
+
+        char name[32] = "";
+        int a = 0, b = 0, c = 0;
+        int const n = sscanf(line, "%31s %d %d %d", name, &a, &b, &c);
+
+        if (n >= 2 && !Bstrcasecmp(name, "tile"))
+            g_customSkin.tile = a;
+        else if (n >= 2 && !Bstrcasecmp(name, "size"))
+            g_customSkin.size = clamp(a, 1, 255);
+        else if (n >= 2 && !Bstrcasecmp(name, "mirror"))
+            g_customSkin.mirror = a;
+        else if (n == 4)
+        {
+            for (int i = 0; i < CS_COUNT; ++i)
+                if (!Bstrcasecmp(name, g_customSeqNames[i]))
+                {
+                    g_customSkin.seq[i].start  = a;
+                    g_customSkin.seq[i].frames = clamp(b, 0, 256);
+                    g_customSkin.seq[i].fps    = clamp(c, 1, 120);
+                }
+        }
+
+        line = next ? next + 1 : NULL;
+    }
+
+    // All or nothing: every movement must be there, with its art.
+    for (int i = 0; i < CS_COUNT; ++i)
+    {
+        auto const &q = g_customSkin.seq[i];
+        int32_t const first = g_customSkin.tile + q.start;
+        int32_t const last  = first + 8 * q.frames - 1;
+
+        if (q.frames < 1 || g_customSkin.tile <= 0 || q.start < 0 || last >= MAXTILES
+            || tilesiz[first].x == 0 || tilesiz[last].x == 0)
+        {
+            LOG_F(WARNING, "playerskin.cfg: no art or no line for \"%s\"; not used.", g_customSeqNames[i]);
+            return;
+        }
+    }
+
+    g_customSkin.ok = 1;
+}
+
+int32_t P_CustomSkinAvailable(void)   { return g_customSkin.ok; }
+int32_t P_CustomSkinSize(void)        { return g_customSkin.size; }
+int32_t P_CustomSkinMirrorSound(void) { return g_customSkin.ok ? g_customSkin.mirror : 0; }
+
+// What each player was last drawn doing, and since when (in 1/120 seconds).
+static struct { int32_t seq, since, seen, death; } g_customSkinState[MAXPLAYERS];
+
+static int32_t P_CustomSkinDeath(int32_t playerNum)
+{
+    // Blasts and the shotgun throw him backwards; anything else, he drops.
+    int const w = actor[g_player[playerNum].ps->i].htpicnum;
+    return w == RADIUSEXPLOSION || w == RPG || w == HYDRENT || w == HEAVYHBOMB || w == SHOTGUN ? CS_THROWN : CS_DIE;
+}
+
+int32_t P_CustomSkinTile(int32_t playerNum, int32_t aplayerStartFrame, int32_t aplayerNumFrames, int32_t aplayerDelay, int32_t direction)
+{
+    auto const  p   = g_player[playerNum].ps;
+    auto       &st  = g_customSkinState[playerNum];
+    int32_t const now = (int32_t)totalclock;
+    int const   ang = fix16_to_int(p->q16ang) & 2047;
+
+    // His speed along the way he faces, and towards his right.
+    int64_t const c = sintable[(ang + 512) & 2047], s = sintable[ang];
+    int64_t const ahead = (p->vel.x * c + p->vel.y * s) >> 14;
+    int64_t const right = (p->vel.y * c - p->vel.x * s) >> 14;
+
+    // Out of sight for half a second, or the clock started again.
+    bool const fresh = now < st.seen || now - st.seen > 60;
+    int  seq = CS_STAND;
+    bool backwards = false;
+
+    switch (aplayerStartFrame)
+    {
+        case 20:    // PWALK, PRUN, PFROZEN
+        case 45:    // PWALKBACK, PRUNBACK
+        {
+            bool const running = aplayerDelay > 0 && aplayerDelay <= 10;
+
+            if (sprite[p->i].pal == 1)
+                seq = CS_STAND;
+            else if (2 * llabs(right) > 3 * llabs(ahead))
+                seq = right > 0 ? CS_RIGHT : CS_LEFT;
+            else if (aplayerStartFrame == 20)
+                seq = running ? CS_RUN : CS_WALK;
+            else if (running)
+                seq = CS_RUNBACK;
+            else
+            {
+                seq = CS_WALK;
+                backwards = true;
+            }
+            break;
+        }
+        case 50:    // PJUMPING
+            seq = CS_JUMP;
+            break;
+        case 15: case 65: case 375: case 395:   // PJPHOUVER, PFALLING, PSWIMMING, PTREDWATER
+            seq = CS_FALL;
+            break;
+        case 86:    // PDUCKING, PCRAWLING
+            if (aplayerNumFrames > 1)
+            {
+                seq = CS_CRAWL;
+                backwards = ahead < 0;
+            }
+            else
+                seq = (st.seq == CS_DUCK && !fresh && now - st.since < 120 * g_customSkin.seq[CS_DUCK].frames / g_customSkin.seq[CS_DUCK].fps)
+                      || (!fresh && st.seq != CS_DUCK && st.seq != CS_KNEEL && st.seq != CS_CRAWL) ? CS_DUCK : CS_KNEEL;
+            break;
+        case 40:    // PAKICKING
+            seq = CS_KICK;
+            break;
+        case 106:   // PFLINTCHING (1 frame), PTHROWNBACK, PEXPLODE (5)
+        case 113:   // PLYINGDEAD, PEXPLODEAD
+            if (aplayerStartFrame == 106 && aplayerNumFrames <= 1)
+                seq = CS_FLINCH;
+            else
+                seq = (!fresh && (st.seq == CS_THROWN || st.seq == CS_DIE)) ? st.seq : P_CustomSkinDeath(playerNum);
+            break;
+    }
+
+    bool const dying = seq == CS_THROWN || seq == CS_DIE;
+
+    if (fresh || seq != st.seq)
+    {
+        st.seq   = seq;
+        st.since = now;
+        // Already on the floor when he comes into sight: no falling over.
+        if (fresh && aplayerStartFrame == 113)
+            st.since = now - 120 * 60;
+    }
+    st.seen = now;
+    if (dying)
+        st.death = seq;
+
+    auto const &q = g_customSkin.seq[seq];
+    int32_t frame = (now - st.since) * q.fps / 120;
+
+    if (dying || seq == CS_JUMP || seq == CS_FALL || seq == CS_DUCK || seq == CS_FLINCH)
+        frame = min(frame, q.frames - 1);
+    else
+        frame %= q.frames;
+
+    if (backwards)
+        frame = q.frames - 1 - frame;
+
+    return g_customSkin.tile + q.start + 8 * frame + (direction & 7);
+}
+
+// The body left behind: the last picture of the way he died. Each body keeps
+// its own, however he dies the next time.
+int32_t P_CustomSkinCorpseTile(int32_t playerNum, int32_t spriteNum, int32_t direction)
+{
+    static struct { int32_t x, y, seq; } body[MAXSPRITES];
+    auto &b = body[spriteNum];
+    auto const &s = sprite[spriteNum];
+
+    if (!b.seq || b.x != s.x || b.y != s.y)
+    {
+        int32_t const death = g_customSkinState[playerNum].death;
+        b.x   = s.x;
+        b.y   = s.y;
+        b.seq = death ? death : CS_DIE;
+    }
+
+    auto const &q = g_customSkin.seq[b.seq];
+    return g_customSkin.tile + q.start + 8 * (q.frames - 1) + (direction & 7);
 }
 
 enum

@@ -2494,14 +2494,24 @@ void M_DisplayMenus(void)
                             break;
 
                         case 3:
+                        {
+                            // The custom skin isn't offered: a player who has it
+                            // sees the game's own player in its place, and gets
+                            // it back on returning there.
+                            static bool customSkin;
+                            if (ud.skin == PLAYERSKIN_CUSTOM)
+                            {
+                                customSkin = true;
+                                ud.skin = 0;
+                            }
                             i = ud.skin;
                             if (x == io)
                             {
                                 ud.skin++;
-                                if (ud.skin >= MAXPLAYERSKINS)
+                                if (ud.skin >= PLAYERSKIN_CUSTOM)
                                     ud.skin = 0;
                             }
-                            modval(0, MAXPLAYERSKINS-1, (int *)&ud.skin, 1, probey == 3);
+                            modval(0, PLAYERSKIN_CUSTOM-1, (int *)&ud.skin, 1, probey == 3);
                             if (ud.skin != i)
                             {
                                 // Skip version-gated skins (e.g. Alien Beast
@@ -2510,18 +2520,25 @@ void M_DisplayMenus(void)
                                 // otherwise cycling backward from Duke lands on a
                                 // gated skin and appears stuck. Skin 0 is always
                                 // valid, so this terminates.
-                                int const dir = (ud.skin == (i + 1) % MAXPLAYERSKINS) ? 1 : -1;
-                                for (int guard = 0; ud.skin != 0 && !P_ValidateSkin(ud.skin) && guard < MAXPLAYERSKINS; guard++)
+                                int const dir = (ud.skin == (i + 1) % PLAYERSKIN_CUSTOM) ? 1 : -1;
+                                for (int guard = 0; ud.skin != 0 && !P_ValidateSkin(ud.skin) && guard < PLAYERSKIN_CUSTOM; guard++)
                                 {
                                     ud.skin += dir;
-                                    if (ud.skin >= MAXPLAYERSKINS) ud.skin = 0;
-                                    else if (ud.skin < 0) ud.skin = MAXPLAYERSKINS - 1;
+                                    if (ud.skin >= PLAYERSKIN_CUSTOM) ud.skin = 0;
+                                    else if (ud.skin < 0) ud.skin = PLAYERSKIN_CUSTOM - 1;
                                 }
                                 if (ud.skin && !P_ValidateSkin(ud.skin))
                                     ud.skin = 0;
-                                G_UpdatePlayerFromMenu();
+                            }
+                            {
+                                bool const changed = ud.skin != i;
+                                if (customSkin && ud.skin == 0)
+                                    ud.skin = PLAYERSKIN_CUSTOM;
+                                if (changed)
+                                    G_UpdatePlayerFromMenu();
                             }
                             break;
+                        }
 
                         case 4:
                             i = ud.config.AutoAim;

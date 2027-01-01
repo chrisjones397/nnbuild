@@ -1233,7 +1233,7 @@ void NNB_DukeAI_RunTic(void)
 // second copy of it.  The host works in its own animation states, so what crosses
 // here is a state and a frame, not one of Duke's CON action numbers.
 // ---------------------------------------------------------------------------
-extern "C" int NNB_DukeAI_PlayerSkinCount(void) { return MAXPLAYERSKINS; }
+extern "C" int NNB_DukeAI_PlayerSkinCount(void) { return PLAYERSKIN_CUSTOM; }
 
 extern "C" char const *NNB_DukeAI_PlayerSkinName(int skin)
 {
