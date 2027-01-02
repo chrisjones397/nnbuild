@@ -939,7 +939,7 @@ void                polymer_setaspect(int32_t ang)
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    buildgl_setPerspective(fang * (360.f/2048.f), aspect, 0.01f, 100.0f);
+    buildgl_setPerspective(fang * (360.f/2048.f), aspect, PR_NEARDIST, PR_FARDIST);
 }
 
 void                polymer_glinit(void)
@@ -1538,7 +1538,14 @@ void                polymer_drawsprite(int32_t snum)
     tileUpdatePicnum(&tspr->picnum, (unsigned)spritenum < MAXSPRITES ? spritenum+32768 : 0);
 
     sec = (usectorptr_t)&sector[tspr->sectnum];
+
+    // Far-off things keep their haze steady: gunfire and the brightness setting change the global visibility.
+    int32_t const oldglobalvisibility = globalvisibility;
+    if (sec->hitag == PR_FARSECTOR_HITAG && r_usenewshading == 4)
+        globalvisibility = 512<<5;
     calc_and_apply_fog(fogshade(tspr->shade, tspr->pal), sec->visibility, get_floor_fogpal((usectorptr_t)&sector[tspr->sectnum]));
+    globalvisibility = oldglobalvisibility;
+
     handle_blend(!!(tspr->cstat & CSTAT_SPRITE_TRANSLUCENT), tspr->blend, !!(tspr->cstat & CSTAT_SPRITE_TRANSLUCENT_INVERT));
 
     int32_t pTile = Ptile2tile(tspr->picnum,tspr->pal);
@@ -2045,6 +2052,14 @@ static void         polymer_displayrooms(const int16_t dacursectnum)
         while (--i >= 0);
 
         front++;
+    }
+
+    // some sky is in view: add the far-off things in it
+    if (prdidsky)
+    {
+        for (i = 0; i < numsectors; i++)
+            if (sector[i].hitag == PR_FARSECTOR_HITAG && !bitmap_test(drawingstate, i))
+                polymer_scansprites(i, localtsprite, &localspritesortcnt);
     }
 
     polymer_emptybuckets();

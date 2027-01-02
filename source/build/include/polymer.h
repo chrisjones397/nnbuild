@@ -20,6 +20,15 @@ extern "C" {
 
 #define PR_LINEAR_FOG
 
+// How near and how far Polymer draws; one unit is 1000 map units. Depth precision depends almost wholly on the near
+// distance, so the far one can be generous: 2000 is 2 million map units (5.3 kilometres in Duke Begins; it was 100).
+#define PR_NEARDIST 0.01f
+#define PR_FARDIST  2000.0f
+
+// A sector with this hitag holds far-off things in the sky (a spaceship). Its sprites are drawn wherever any sky is in
+// view, whether or not the sector itself is, and before all other sprites, windows and glass.
+#define PR_FARSECTOR_HITAG 31376
+
 // CVARS
 extern int32_t      pr_lighting;
 extern int32_t      pr_normalmapping;

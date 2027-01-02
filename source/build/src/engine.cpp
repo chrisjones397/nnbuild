@@ -10373,6 +10373,21 @@ killsprite:
 
     DrawDebugSpriteMarkers();
 
+#ifdef POLYMER
+    // Far-off things in the sky are behind everything else, and too wide for the sorting below.
+    if (videoGetRenderMode() == REND_POLYMER)
+    {
+        for (int32_t i = spritesortcnt - 1; i >= 0; --i)
+        {
+            if (tspriteptr[i] != NULL && sector[tspriteptr[i]->sectnum].hitag == PR_FARSECTOR_HITAG)
+            {
+                renderDrawSprite(i);
+                tspriteptr[i] = NULL;
+            }
+        }
+    }
+#endif
+
     vec2f_t pos;
 
     pos.x = fglobalposx;
